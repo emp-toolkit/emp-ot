@@ -157,6 +157,11 @@ int main(int argc, char** argv) {
         return std::unique_ptr<OTExtension>(new SoftSpoken<8>(
             party, io, /*malicious=*/true, std::make_unique<BMM>(io)));
     }, (SoftSpoken<8>::n - 1) * 2 * static_cast<int64_t>(sizeof(block)));
+    with_sibling(party, anchor.get(), "SoftSpoken<8> + BMMFrodo640",
+                 [&](IOChannel* io) {
+        return std::unique_ptr<OTExtension>(new SoftSpoken<8>(
+            party, io, /*malicious=*/true, std::make_unique<BMMFrodo640>(io)));
+    }, (SoftSpoken<8>::n - 1) * 2 * static_cast<int64_t>(sizeof(block)));
     with_sibling(party, anchor.get(), "Ferret(b9)", [&](IOChannel* io) {
         return std::unique_ptr<OTExtension>(
             new Ferret(party, io, /*malicious=*/true, nullptr,

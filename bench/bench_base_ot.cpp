@@ -1,5 +1,5 @@
 // Base-OT throughput bench. Sweeps the base-OT protocols CO / PVW / CSW /
-// BMM and, for each, reports one line: "<name>: <time> us  from
+// BMM / BMMFrodo and, for each, reports one line: "<name>: <time> us  from
 // sender=<B>  from receiver=<B>". Both numbers are sent data — bytes that
 // travelled over the wire — labelled by which role emitted them. Both parties
 // print the same numbers (each resolves "its sent / its recv" against its
@@ -44,9 +44,9 @@ int main(int argc, char **argv) {
 		run_one("PVW", &pvw, io.get(), party, length);
 	}
 	{
-		// CSW / BMM run under a sid set with set_sid(); CO and PVW above take
-		// the channel's next session id at first use. Both parties hold the
-		// same sid either way.
+		// CSW / BMM / BMMFrodo run under a sid set with set_sid(); CO and PVW
+		// above take the channel's next session id at first use. Both parties
+		// hold the same sid either way.
 		block sid = makeBlock(0xCAFEBABE12345678ULL, 0xDEADBEEFFACEFEEDULL);
 		CSW csw(io.get());
 		csw.set_sid(sid);
@@ -69,6 +69,24 @@ int main(int argc, char **argv) {
 		BMM1024 bmm(io.get());
 		bmm.set_sid(sid);
 		run_one("BMM1024", &bmm, io.get(), party, length);
+	}
+	{
+		block sid = makeBlock(0xCAFEBABE12345678ULL, 0x0BADC0DE0DEFACE3ULL);
+		BMMFrodo640 bmm(io.get());
+		bmm.set_sid(sid);
+		run_one("BMMFrodo640", &bmm, io.get(), party, length);
+	}
+	{
+		block sid = makeBlock(0xCAFEBABE12345678ULL, 0x0BADC0DE0DEFACE4ULL);
+		BMMFrodo976 bmm(io.get());
+		bmm.set_sid(sid);
+		run_one("BMMFrodo976", &bmm, io.get(), party, length);
+	}
+	{
+		block sid = makeBlock(0xCAFEBABE12345678ULL, 0x0BADC0DE0DEFACE5ULL);
+		BMMFrodo1344 bmm(io.get());
+		bmm.set_sid(sid);
+		run_one("BMMFrodo1344", &bmm, io.get(), party, length);
 	}
 
 	return 0;

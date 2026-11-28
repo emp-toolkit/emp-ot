@@ -13,13 +13,16 @@
 #include "emp-ot/base_ot/pvw.h"
 #include "emp-ot/base_ot/csw.h"
 #include "emp-ot/base_ot/bmm.h"
+#include "emp-ot/base_ot/bmm_frodo.h"
 
 namespace emp {
 
 // CSW = CDH/EC "Blazing Fast" OT; BMM / BMM768 / BMM1024 = lattice (2022/415
-// over ML-KEM-512 / -768 / -1024); CO = Chou-Orlandi (semi-honest);
-// PVW = Peikert-Vaikuntanathan-Waters.
-enum class BaseOtKind { CSW, BMM, CO, PVW, BMM768, BMM1024 };
+// over ML-KEM-512 / -768 / -1024); BMMFrodo640 / BMMFrodo976 / BMMFrodo1344 =
+// the same OT over FrodoPKE-640 / -976 / -1344; CO = Chou-Orlandi
+// (semi-honest); PVW = Peikert-Vaikuntanathan-Waters.
+enum class BaseOtKind { CSW, BMM, CO, PVW, BMM768, BMM1024,
+                        BMMFrodo640, BMMFrodo976, BMMFrodo1344 };
 
 inline std::unique_ptr<OT> make_base_ot(BaseOtKind kind, IOChannel* io) {
   switch (kind) {
@@ -29,6 +32,9 @@ inline std::unique_ptr<OT> make_base_ot(BaseOtKind kind, IOChannel* io) {
     case BaseOtKind::PVW: return std::make_unique<PVW>(io);
     case BaseOtKind::BMM768:  return std::make_unique<BMM768>(io);
     case BaseOtKind::BMM1024: return std::make_unique<BMM1024>(io);
+    case BaseOtKind::BMMFrodo640:  return std::make_unique<BMMFrodo640>(io);
+    case BaseOtKind::BMMFrodo976:  return std::make_unique<BMMFrodo976>(io);
+    case BaseOtKind::BMMFrodo1344: return std::make_unique<BMMFrodo1344>(io);
   }
   expecting(false, "make_base_ot: invalid BaseOtKind");
   return nullptr;

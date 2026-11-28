@@ -203,6 +203,9 @@ int main(int argc, char** argv) {
     measure(party, anchor.get(), "BMM",      base_sf, [&](NetIO* io){ run_base_ot<BMM>     (io, party, base_len); });
     measure(party, anchor.get(), "BMM768",   base_sf, [&](NetIO* io){ run_base_ot<BMM768>  (io, party, base_len); });
     measure(party, anchor.get(), "BMM1024",  base_sf, [&](NetIO* io){ run_base_ot<BMM1024> (io, party, base_len); });
+    measure(party, anchor.get(), "BMMFrodo640",  base_sf, [&](NetIO* io){ run_base_ot<BMMFrodo640> (io, party, base_len); });
+    measure(party, anchor.get(), "BMMFrodo976",  base_sf, [&](NetIO* io){ run_base_ot<BMMFrodo976> (io, party, base_len); });
+    measure(party, anchor.get(), "BMMFrodo1344", base_sf, [&](NetIO* io){ run_base_ot<BMMFrodo1344>(io, party, base_len); });
 
     for (bool mali : {false, true}) {
         const string mode = mali ? "mali" : "semi";
