@@ -1,5 +1,5 @@
 // Base-OT correctness test. Sweeps the base-OT protocols CO / PVW / CSW /
-// BMM and, for each, runs the protocol and asserts the receiver's
+// BMM / BMMFrodo and, for each, runs the protocol and asserts the receiver's
 // outputs via check_ot (which calls expecting() on mismatch). Correctness-only;
 // throughput lives in bench/bench_base_ot.cpp. Two-party via the `run` script
 // (loopback 127.0.0.1).
@@ -134,6 +134,43 @@ int main(int argc, char **argv) {
 		BMM1024 bmm(io.get());
 		bmm.set_sid(sid);
 		run_one("BMM1024", &bmm, io.get(), party, length);
+	}
+	{
+		block sid = makeBlock(0xCAFEBABE12345678ULL, 0x0BADC0DE0DEFACE3ULL);
+		BMMFrodo640 bmm(io.get());
+		bmm.set_sid(sid);
+		run_one("BMMFrodo640", &bmm, io.get(), party, length);
+	}
+	{
+		block sid = makeBlock(0xCAFEBABE12345678ULL, 0x0BADC0DE0DEFACE4ULL);
+		BMMFrodo976 bmm(io.get());
+		bmm.set_sid(sid);
+		run_one("BMMFrodo976", &bmm, io.get(), party, length);
+	}
+	{
+		block sid = makeBlock(0xCAFEBABE12345678ULL, 0x0BADC0DE0DEFACE5ULL);
+		BMMFrodo1344 bmm(io.get());
+		bmm.set_sid(sid);
+		run_one("BMMFrodo1344", &bmm, io.get(), party, length);
+	}
+	// BMMFrodo runs its OTs in chunks of 128: lengths around one chunk, a
+	// one-OT trailing chunk at every level, and three chunks, the last one
+	// partial.
+	{
+		const int64_t lengths[] = {1, 127, 129, 300};
+		uint64_t tag = 0x0BADC0DE0DEFAC00ULL;
+		for (int64_t n : lengths) {
+			BMMFrodo640 bmm(io.get());
+			bmm.set_sid(makeBlock(0xCAFEBABE12345678ULL, tag++));
+			const string name = "BMMFrodo640 x" + to_string(n);
+			run_one(name.c_str(), &bmm, io.get(), party, n);
+		}
+		BMMFrodo976 bmm976(io.get());
+		bmm976.set_sid(makeBlock(0xCAFEBABE12345678ULL, tag++));
+		run_one("BMMFrodo976 x129", &bmm976, io.get(), party, 129);
+		BMMFrodo1344 bmm1344(io.get());
+		bmm1344.set_sid(makeBlock(0xCAFEBABE12345678ULL, tag++));
+		run_one("BMMFrodo1344 x129", &bmm1344, io.get(), party, 129);
 	}
 	check_csw_message_keys(io.get(), party);
 	cout << "\n";

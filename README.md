@@ -30,8 +30,9 @@ COT/ROT/OT conversion wrappers hash with
 for optimal concrete security, and every correlated GGM tree hashes under
 its own public AES key, derived from the session id, so no permutation is
 shared across trees or sessions; base OTs derive keys from a random oracle
-(`RO`), `BMM` additionally uses SHAKE-256 in its ML-KEM core, and the
-Fiat-Shamir transcript defaults to SHA-256.
+(`RO`), `BMM` additionally uses SHAKE in its ML-KEM and FrodoPKE cores (and
+AES-128 to expand FrodoPKE's matrix), and the Fiat-Shamir transcript
+defaults to SHA-256.
 
 ## Requirements
 
@@ -43,8 +44,9 @@ Fiat-Shamir transcript defaults to SHA-256.
 
 emp-ot builds a small static library (`emp-ot::emp-ot`) that compiles
 the IKNP, SoftSpoken, Ferret, and SilentFerret bodies plus the
-`BMM` lattice base-OT body (on the vendored
-[mlkem-native](third_party/mlkem-native/VENDOR.md));
+`BMM` lattice base-OT bodies (on the vendored
+[mlkem-native](third_party/mlkem-native/VENDOR.md) and
+[FrodoKEM](third_party/frodokem/VENDOR.md));
 the header-only base OTs (`CO`, `PVW`, `CSW`) and the sVOLE layer are
 consumed inline.
 
@@ -198,6 +200,9 @@ PVW                    send=47c055b777bd9628 recv=07849b4920a504c5
 BMM                    send=449bbc3660995d19 recv=98cf14739616ef9a
 BMM768                 send=f4db57820aa2d2b9 recv=e78454a9f4093821
 BMM1024                send=c9c54a8df0bac3d3 recv=a805fdf242443556
+BMMFrodo640            send=adfbab3965f02ed8 recv=78a210ef15cb81e2
+BMMFrodo976            send=ad1f1f8b452c3f85 recv=6e2d5ed8f0b2f091
+BMMFrodo1344           send=fcdfb4f1ac60a510 recv=fe37b19fff865880
 IKNP semi              send=c57ce16c79aa0882 recv=a6707a35a3113abd
 SoftSpoken<2> semi     send=4c3ce8d37f141bd2 recv=b10f61ff7ebd24b9
 SoftSpoken<8> semi     send=4c3ce8d37f141bd2 recv=0709b645a42e5719
@@ -256,7 +261,7 @@ full class layout.
 Concrete classes attach as follows:
 
 - **Base OTs** (`OT` only): `CO`, `PVW`, `CSW`, `BMM` (and `BMM768`,
-  `BMM1024`).
+  `BMM1024`, `BMMFrodo640`, `BMMFrodo976`, `BMMFrodo1344`).
 - **OT extensions** (`OTExtension`, so all of the above): `IKNP`,
   `SoftSpoken<k>`, and `Ferret`.
 
@@ -284,7 +289,14 @@ else                ot.recv(mc, c, length);    // mc[i] = m_{c[i]}
 All four implement the same `OT` interface. `CO` is semi-honest;
 `CSW`, `PVW`, `BMM` are malicious-secure. `BMM` is the post-quantum one, at
 any of FIPS 203's three ML-KEM parameter sets: `BMM` (= `BMM_T<512>`, NIST
-category 1), `BMM768` (category 3) and `BMM1024` (category 5).
+category 1), `BMM768` (category 3) and `BMM1024` (category 5). The same OT
+also runs over FrodoPKE, the unstructured-LWE encryption inside FrodoKEM
+(ISO/IEC 18033-2:2006/Amd 2:2026), at FrodoKEM's three parameter sets:
+`BMMFrodo640` (= `BMMFrodo_T<640>`, category 1), `BMMFrodo976` (category 3)
+and `BMMFrodo1344` (category 5). Its messages are about 12 times as large as
+over ML-KEM: 9,680 and 19,440 bytes per OT at category 1. The level sets the
+lattice parameters; at every level the coins come from a PRG with a 128-bit
+seed, and the OT messages are 128-bit.
 
 ### OT extensions
 
@@ -569,6 +581,9 @@ send/recv bytes are deterministic).
 | `BMM`      | 2.0 ms | 196,608 | 106,496 | malicious-secure, post-quantum (over ML-KEM-512 internals) |
 | `BMM768`   | 3.2 ms | 278,528 | 155,648 | malicious-secure, post-quantum (over ML-KEM-768 internals) |
 | `BMM1024`  | 4.6 ms | 401,408 | 204,800 | malicious-secure, post-quantum (over ML-KEM-1024 internals) |
+| `BMMFrodo640`  |  66 ms | 2,488,320 | 1,239,040 | malicious-secure, post-quantum (over FrodoPKE-640) |
+| `BMMFrodo976`  | 116 ms | 4,030,464 | 2,009,088 | malicious-secure, post-quantum (over FrodoPKE-976) |
+| `BMMFrodo1344` | 194 ms | 5,537,792 | 2,762,752 | malicious-secure, post-quantum (over FrodoPKE-1344) |
 
 ### OT extensions (RCOT throughput)
 
@@ -701,6 +716,8 @@ what the estimates do not cover, and how to reproduce them and evaluate a custom
   mlkem-native); it does not use the
   ML-KEM KEM as a black box, and "post-quantum" refers to the Module-LWE
   hardness of that construction, not an end-to-end PQ composition claim.
+  `BMMFrodo` is the same construction on FrodoPKE, FrodoKEM's IND-CPA core
+  (from the vendored FrodoKEM).
 - No systematic constant-time guarantee: base-OT elliptic-curve ops call
   OpenSSL and the symmetric kernels are written for throughput;
   secret-dependent timing has not been audited across the tree.
@@ -711,5 +728,5 @@ what the estimates do not cover, and how to reproduce them and evaluate a custom
 ## License
 
 Licensed under the Apache License, Version 2.0 — see [LICENSE](LICENSE).
-Vendored third-party code (mlkem-native) is noted in
+Vendored third-party code (mlkem-native, FrodoKEM) is noted in
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

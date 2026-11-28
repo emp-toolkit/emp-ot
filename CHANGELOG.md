@@ -150,6 +150,23 @@ metadata is numeric (see the README's version guidance).
   vendored mlkem-native. Per OT, `BMM768` sends 1216 and 2176 bytes and
   `BMM1024` 1600 and 3136. `BMM` itself, its bytes and its trace row are
   unchanged; `test/trace_hash.baseline` gains the two new rows.
+- `BMMFrodo`: the BMM OT (ePrint 2022/415, Fig. 2) over FrodoPKE, the
+  unstructured-LWE encryption inside FrodoKEM (ISO/IEC 18033-2:2006/Amd 2:2026),
+  at FrodoKEM's three parameter sets with matrix A from AES-128:
+  `BMMFrodo_T<Level>` for `Level` 640, 976 or 1344 (NIST categories 1, 3 and
+  5), `BMMFrodo640` / `BMMFrodo976` / `BMMFrodo1344`, and the matching
+  `BaseOtKind`s for `make_base_ot`. FrodoPKE runs on Microsoft's FrodoKEM
+  (PQCrypto-LWEKE), vendored unmodified in `third_party/frodokem`;
+  `test_frodo_pke` checks it against counts 0 and 1 of FrodoKEM's AES known
+  answers. A FrodoPKE public key carries its own matrix seed, so the
+  public-key group is {0,1}^128 × Z_q^{n×8} and every key, the receiver's and
+  the derived one, has its own matrix. Ĥ is one SHAKE call over
+  (domain, sid, i, β, ĉ), read as an element of that group. Per OT the
+  receiver sends 9,680 / 15,696 / 21,584 bytes and the sender 19,440 / 31,488
+  / 43,264. The OTs run in chunks of 128 with one round trip each: the sender
+  replies to a chunk once it has read all of the chunk's first messages, so
+  the two directions never carry data at once. `test/trace_hash.baseline`
+  gains the three rows; the other rows are unchanged.
 - `SilentFerret`'s lower-level consume path, for a caller that applies the LPN
   step itself, for instance to several streams that share one public matrix:
   `produce_range_leaves(out, tree_begin, n_trees)` gives a range of the current

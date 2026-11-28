@@ -19,8 +19,7 @@ namespace emp {
  * A 2-message, UC-secure 1-out-of-2 OT in the (programmable) random oracle
  * model from any PKE with pseudorandom public keys. The receiver freely
  * chooses one public key while the second is fixed by the random oracle via
- * a "correlation breaker", which is what lets the reduction be tight (no
- * guess-the-query rewinding, unlike Masny-Rindal).
+ * a "correlation breaker".
  *
  * Setup. For every OT index i, both parties independently derive a matrix
  * seed rho_i from (`sid`, i) via SHAKE-256 (public coins) and expand the

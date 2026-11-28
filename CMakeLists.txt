@@ -89,20 +89,53 @@ set_source_files_properties(${EMP_OT_MLKEM_C_SOURCES}
 set_source_files_properties(${EMP_OT_MLKEM_ASM_SOURCE}
     PROPERTIES COMPILE_DEFINITIONS "${_emp_ot_mlkem_defs};MLK_CONFIG_MULTILEVEL_WITH_SHARED")
 
+# BMMFrodo's FrodoPKE is the vendored FrodoKEM (third_party/frodokem,
+# unmodified; see its VENDOR.md), at all three parameter sets:
+# emp-ot/base_ot/frodo/frodo{640,976,1344}.c each compile its matrix and noise
+# code for one level, and frodo_shared.c the level-independent code. The
+# implementation is chosen at compile time (emp-ot/base_ot/frodo/frodo_config.h):
+# FrodoKEM's AVX2 one when the build targets AVX2, its portable one otherwise.
+# The vendored matrix code copies uint16_t arrays through uint32_t pointers,
+# so these files are compiled without strict aliasing. Each level file
+# defines the vendored parameter macros, so none of them may share a unity
+# translation unit; bmm_frodo.cpp's file-local helpers share names with
+# bmm.cpp's.
+option(EMP_OT_FRODO_PORTABLE
+    "Build BMMFrodo's FrodoKEM on its portable C code only (for comparing implementations)" OFF)
+set(EMP_OT_FRODO_SOURCES
+    emp-ot/base_ot/frodo/frodo640.c
+    emp-ot/base_ot/frodo/frodo976.c
+    emp-ot/base_ot/frodo/frodo1344.c
+    emp-ot/base_ot/frodo/frodo_shared.c)
+set_source_files_properties(${EMP_OT_FRODO_SOURCES}
+    PROPERTIES COMPILE_OPTIONS -fno-strict-aliasing
+               SKIP_UNITY_BUILD_INCLUSION ON)
+set_source_files_properties(emp-ot/base_ot/frodo/bmm_frodo.cpp
+    PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON)
+if(EMP_OT_FRODO_PORTABLE)
+    set_source_files_properties(${EMP_OT_FRODO_SOURCES}
+        PROPERTIES COMPILE_DEFINITIONS EMP_OT_FRODO_PORTABLE)
+endif()
+
 add_library(emp-ot STATIC
     emp-ot/ot_extension/iknp.cpp
     emp-ot/ot_extension/ferret/ferret.cpp
     emp-ot/ot_extension/ferret/silent_ferret.cpp
     emp-ot/ot_extension/softspoken/softspoken.cpp
     emp-ot/base_ot/mlkem/bmm.cpp
-    ${EMP_OT_MLKEM_SOURCES})
+    ${EMP_OT_MLKEM_SOURCES}
+    emp-ot/base_ot/frodo/bmm_frodo.cpp
+    ${EMP_OT_FRODO_SOURCES})
 add_library(emp-ot::emp-ot ALIAS emp-ot)
 
 # Tracks emp-tool's C++20 public contract (it depends on emp-tool transitively).
 target_compile_features(emp-ot PUBLIC cxx_std_20)
+# BMMFrodo's C glue uses C11 (_Static_assert, aligned_alloc).
+target_compile_features(emp-ot PRIVATE c_std_11)
 
 target_include_directories(emp-ot PRIVATE
-    ${CMAKE_CURRENT_SOURCE_DIR}/third_party/mlkem-native)
+    ${CMAKE_CURRENT_SOURCE_DIR}/third_party/mlkem-native
+    ${CMAKE_CURRENT_SOURCE_DIR}/third_party/frodokem)
 
 target_include_directories(emp-ot PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>
@@ -164,17 +197,20 @@ if(EMP_OT_INSTALL)
         FILES_MATCHING
             PATTERN "tuning_local.h" EXCLUDE
             PATTERN "mlkem" EXCLUDE
+            PATTERN "frodo" EXCLUDE
             PATTERN "*.h")
 
     install(FILES ${EMP_OT_TUNING_LOCAL_H}
         DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/emp-ot)
 
     # License payload: emp-ot's Apache-2.0 text, the third-party notices,
-    # and the vendored mlkem-native license.
+    # and the vendored mlkem-native and FrodoKEM licenses.
     install(FILES LICENSE THIRD_PARTY_NOTICES.md
         DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/emp-ot)
     install(FILES third_party/mlkem-native/LICENSE
         DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/emp-ot/mlkem-native)
+    install(FILES third_party/frodokem/LICENSE
+        DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/emp-ot/frodokem)
 
     install(EXPORT emp-otTargets
         NAMESPACE   emp-ot::

@@ -4,6 +4,9 @@ PVW                    send=47c055b777bd9628 recv=07849b4920a504c5
 BMM                    send=449bbc3660995d19 recv=98cf14739616ef9a
 BMM768                 send=f4db57820aa2d2b9 recv=e78454a9f4093821
 BMM1024                send=c9c54a8df0bac3d3 recv=a805fdf242443556
+BMMFrodo640            send=adfbab3965f02ed8 recv=78a210ef15cb81e2
+BMMFrodo976            send=ad1f1f8b452c3f85 recv=6e2d5ed8f0b2f091
+BMMFrodo1344           send=fcdfb4f1ac60a510 recv=fe37b19fff865880
 IKNP semi              send=c57ce16c79aa0882 recv=a6707a35a3113abd
 SoftSpoken<2> semi     send=4c3ce8d37f141bd2 recv=b10f61ff7ebd24b9
 SoftSpoken<8> semi     send=4c3ce8d37f141bd2 recv=0709b645a42e5719

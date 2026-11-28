@@ -81,6 +81,10 @@ add_test_case(test_lpn)
 # carriers (single-process).
 add_test_case(test_mp_gadget)
 
+# FrodoPKE under BMMFrodo: Microsoft's FrodoKEM known answers and the BMM key
+# algebra (single-process).
+add_test_case(test_frodo_pke)
+
 # Release-surviving public/security contract checks (single-process).
 add_test_case(test_contracts)
 set_tests_properties(test_contracts PROPERTIES TIMEOUT 10)

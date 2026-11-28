@@ -516,6 +516,29 @@ int main() {
         BMM bmm(nullptr);
         bmm.send(nullptr, nullptr, -1);
     });
+    ok &= expect_rejected("BMMFrodo recv negative length", "invalid length or null buffer", [] {
+        BMMFrodo640 bmm(nullptr);
+        bmm.recv(nullptr, nullptr, -1);
+    });
+    ok &= expect_rejected("BMMFrodo send negative length", "invalid length or null buffer", [] {
+        BMMFrodo640 bmm(nullptr);
+        bmm.send(nullptr, nullptr, -1);
+    });
+    // The largest length expect_ot_args admits; BMMFrodo's own bound, checked
+    // after the sid is fixed, must then reject it.
+    ok &= expect_rejected("BMMFrodo send byte count overflow", "payload byte count overflow", [] {
+        BMMFrodo1344 bmm(nullptr);
+        bmm.set_sid(makeBlock(0xb33, 2));
+        block d = zero_block;
+        bmm.send(&d, &d, std::numeric_limits<int64_t>::max() / (int64_t)sizeof(block));
+    });
+    ok &= expect_rejected("BMMFrodo recv byte count overflow", "payload byte count overflow", [] {
+        BMMFrodo1344 bmm(nullptr);
+        bmm.set_sid(makeBlock(0xb33, 3));
+        block d = zero_block;
+        bool b = false;
+        bmm.recv(&d, &b, std::numeric_limits<int64_t>::max() / (int64_t)sizeof(block));
+    });
     // One receiver first-flow payload: r (768 / 1152 / 1536 bytes) followed
     // by c_0, c_1. Encode coefficient 3329 (= q) in the first 12-bit slot;
     // every canonical R_q coefficient must instead be in [0,3329).

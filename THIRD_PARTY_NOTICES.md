@@ -10,5 +10,11 @@ and installed alongside the library.
   files carry their own SPDX identifiers, as the upstream notice explains.
   The complete upstream notice is retained at
   `third_party/mlkem-native/LICENSE`.
+- **FrodoKEM** (Microsoft Corporation, PQCrypto-LWEKE), the FrodoKEM
+  implementation of its designers — used by the `BMMFrodo` post-quantum base
+  OT (`third_party/frodokem/`, commit in its `VENDOR.md`).
+  `emp-ot/base_ot/frodo/frodo_level.h` adapts its parameter files and the
+  FrodoPKE steps of its `kem.c`. Licensed MIT; the upstream license is
+  retained at `third_party/frodokem/LICENSE`.
 
 emp-ot itself is licensed under Apache-2.0; see `LICENSE`.
