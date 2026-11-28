@@ -30,7 +30,7 @@ jobs:
             -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/emp-tool-install" \
             -DEMP_TOOL_NATIVE_ARCH=OFF \
             -DEMP_TOOL_BUILD_TESTS=OFF
-          cmake --build "$RUNNER_TEMP/emp-tool/build" -j
+          cmake --build "$RUNNER_TEMP/emp-tool/build" --parallel 4
           cmake --install "$RUNNER_TEMP/emp-tool/build"
 
       - name: Configure
@@ -43,7 +43,9 @@ jobs:
           -DCMAKE_PREFIX_PATH=${{ runner.temp }}/emp-tool-install
 
       - name: Build
-        run: cmake --build build -j
+        # A bare -j runs make with no limit: every translation unit compiles
+        # at once and the GCC jobs run the runner out of memory.
+        run: cmake --build build --parallel 4
 
       - name: Test
         run: ctest --test-dir build --output-on-failure
@@ -73,7 +75,7 @@ jobs:
             -DEMP_TOOL_NATIVE_ARCH=OFF \
             -DEMP_TOOL_BUILD_TESTS=OFF \
             -DEMP_DETERMINISTIC_MODE=ON
-          cmake --build "$RUNNER_TEMP/emp-tool/build" -j
+          cmake --build "$RUNNER_TEMP/emp-tool/build" --parallel 4
           cmake --install "$RUNNER_TEMP/emp-tool/build"
 
       - name: Configure
@@ -84,7 +86,9 @@ jobs:
           -DCMAKE_PREFIX_PATH=${{ runner.temp }}/emp-tool-install
 
       - name: Build
-        run: cmake --build build -j
+        # A bare -j runs make with no limit: every translation unit compiles
+        # at once and the GCC jobs run the runner out of memory.
+        run: cmake --build build --parallel 4
 
       - name: Test
         run: ctest --test-dir build --output-on-failure
@@ -121,7 +125,7 @@ jobs:
             -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-sanitize=alignment -fno-omit-frame-pointer" \
             -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined" \
             -DCMAKE_SHARED_LINKER_FLAGS="-fsanitize=address,undefined"
-          cmake --build "$RUNNER_TEMP/emp-tool/build" -j
+          cmake --build "$RUNNER_TEMP/emp-tool/build" --parallel 4
           cmake --install "$RUNNER_TEMP/emp-tool/build"
 
       - name: Configure (ASan + UBSan)
@@ -135,7 +139,9 @@ jobs:
             -DCMAKE_SHARED_LINKER_FLAGS="-fsanitize=address,undefined"
 
       - name: Build
-        run: cmake --build build-san -j
+        # A bare -j runs make with no limit: every translation unit compiles
+        # at once and the sanitized GCC jobs run the runner out of memory.
+        run: cmake --build build-san --parallel 4
 
       - name: Test (ASan + UBSan)
         run: ctest --test-dir build-san --output-on-failure
