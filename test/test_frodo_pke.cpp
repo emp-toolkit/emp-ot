@@ -345,6 +345,8 @@ static void test_peer_bytes() {
 #endif
 
 static void *run_1344(void *) {
+	// A spawned thread draws from its own deterministic lane.
+	emp::deterministic_lane_scope lane(0x1344);
 	test_bmm_keys<1344>();
 	return nullptr;
 }
