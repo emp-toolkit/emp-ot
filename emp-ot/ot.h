@@ -86,7 +86,8 @@ protected:
 // Correlated OT (sender's two messages differ by a fixed Δ). Subclasses
 // provide send_cot / recv_cot; the chosen-input send/recv overrides
 // here build the standard 1-bit-per-COT chosen-message correction wrapper
-// on top of MITCCRH.
+// on top of MITCCRH. The sender hashes each COT string q and q ^ Δ under one
+// gid with MITCCRH::hash_pair, which holds Δ (set_delta).
 class COT : public OT { public:
 	block Delta;     // sender's correlation; 
 
@@ -113,18 +114,21 @@ public:
 		block s;prg.random_block(&s, 1);
 		io->send_block(&s,1);
 		mitccrh.setS(s);
-		block pad[2*ot_bsize] = {};
+		mitccrh.set_delta(Delta);
+		block tail[ot_bsize] = {}, h0[ot_bsize], h1[ot_bsize], pad[2*ot_bsize];
 		for(int64_t i = 0; i < length; i+=ot_bsize) {
-			for(int64_t j = i; j < std::min(i+ot_bsize, length); ++j) {
-				pad[2*(j-i)] = data[j];
-				pad[2*(j-i)+1] = data[j] ^ Delta;
+			const int64_t n = std::min(ot_bsize, length-i);
+			const block* q = data.data() + i;
+			if (n < ot_bsize) {
+				memcpy(tail, q, n*sizeof(block));
+				q = tail;
 			}
-			mitccrh.hash<ot_bsize, 2>(pad);
-			for(int64_t j = i; j < std::min(i+ot_bsize, length); ++j) {
-				pad[2*(j-i)] = pad[2*(j-i)] ^ data0[j];
-				pad[2*(j-i)+1] = pad[2*(j-i)+1] ^ data1[j];
+			mitccrh.hash_pair<ot_bsize>(h0, h1, q);   // H(q), H(q ^ Delta)
+			for(int64_t j = 0; j < n; ++j) {
+				pad[2*j] = h0[j] ^ data0[i+j];
+				pad[2*j+1] = h1[j] ^ data1[i+j];
 			}
-			io->send_data(pad, 2*sizeof(block)*std::min(ot_bsize,length-i));
+			io->send_data(pad, 2*sizeof(block)*n);
 		}
 		io->flush();
 	}
@@ -158,18 +162,19 @@ public:
 		block s; prg.random_block(&s, 1);
 		io->send_block(&s,1);
 		mitccrh.setS(s);
+		mitccrh.set_delta(Delta);
 		io->flush();
 
-		block pad[ot_bsize*2] = {};
 		for(int64_t i = 0; i < length; i+=ot_bsize) {
-			for(int64_t j = i; j < std::min(i+ot_bsize, length); ++j) {
-				pad[2*(j-i)] = data0[j];
-				pad[2*(j-i)+1] = data0[j] ^ Delta;
-			}
-			mitccrh.hash<ot_bsize, 2>(pad);
-			for(int64_t j = i; j < std::min(i+ot_bsize, length); ++j) {
-				data0[j] = pad[2*(j-i)];
-				data1[j] = pad[2*(j-i)+1];
+			const int64_t n = std::min(ot_bsize, length-i);
+			if (n == ot_bsize) {
+				mitccrh.hash_pair<ot_bsize>(data0+i, data1+i, data0+i);   // in place
+			} else {
+				block tail[ot_bsize] = {}, h0[ot_bsize], h1[ot_bsize];
+				memcpy(tail, data0+i, n*sizeof(block));
+				mitccrh.hash_pair<ot_bsize>(h0, h1, tail);
+				memcpy(data0+i, h0, n*sizeof(block));
+				memcpy(data1+i, h1, n*sizeof(block));
 			}
 		}
 	}
@@ -192,12 +197,11 @@ public:
 	
 private:
 	// Tile size for the chosen-input MITCCRH wrapper: each tile hashes
-	// `ot_bsize` COT outputs in one MITCCRH call, under one key, as one
-	// ParaEnc<1, H * ot_bsize> AES-NI call (H = 2 pads per output when
-	// sending, 1 when receiving). Value lives in tuning.h; see
-	// cot_chosen_input_tile for rationale. A short last tile still hashes
-	// all ot_bsize lanes (the outputs of the unused ones are dropped), so the
-	// pad buffers start zeroed.
+	// `ot_bsize` COT outputs in one MITCCRH call, under one key (two hashes
+	// per output when sending, through hash_pair, one when receiving). Value
+	// lives in tuning.h; see cot_chosen_input_tile for rationale. A short last
+	// tile still hashes all ot_bsize lanes (the outputs of the unused ones are
+	// dropped), from buffers that start zeroed.
 	static constexpr int64_t ot_bsize = tuning::cot_chosen_input_tile;
 	MITCCRH<> mitccrh;
 protected:

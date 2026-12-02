@@ -145,8 +145,8 @@ inline constexpr int64_t iknp_chunk_ots = 2048;
 
 // ===== COT chosen-input wrapper (emp-ot/ot.h) =====
 // LOCAL (pinned, not tuner-managed): MITCCRH tile size — this many OT
-// outputs hashed per MITCCRH call (one ParaEnc<1, N> AES-NI call) inside
-// COT::send / COT::recv / send_rot / recv_rot. 8 keeps round-keys +
+// outputs hashed per MITCCRH call inside COT::send / COT::recv / send_rot /
+// recv_rot (hash_pair on the sender, hash on the receiver). 8 keeps round-keys +
 // plaintexts register-resident on x86 AVX-512 and aarch64 NEON. LOCAL
 // because MITCCRH keys derive from the running gid (bucketed by
 // ReuseShift), so the OT-index -> key map and the pad byte stream are

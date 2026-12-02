@@ -244,16 +244,18 @@ static Candidate cggm_lpn_candidate(bool is_default) {
 }
 
 // ---------------------------------------------------------------------
-// Knob 4: COT chosen-input MITCCRH tile — sender pattern (2 pads/OT).
+// Knob 4: COT chosen-input MITCCRH tile — sender pattern (hash_pair: H(q),
+// H(q ^ Delta) per OT).
 // ---------------------------------------------------------------------
 template <int B>
 static Candidate cot_tile_candidate(bool is_default) {
 	constexpr int64_t n_ot = 4096;
-	auto data = make_shared<BlockVec>(2 * n_ot);
+	auto data = make_shared<BlockVec>(n_ot);
 	PRG prg;
-	prg.random_block(data->data(), 2 * n_ot);
-	block S;
+	prg.random_block(data->data(), n_ot);
+	block S, Delta;
 	prg.random_block(&S, 1);
+	prg.random_block(&Delta, 1);
 
 	Candidate c;
 	c.label = "tile=" + to_string(B);   // no define: the tile is pinned
@@ -262,11 +264,10 @@ static Candidate cot_tile_candidate(bool is_default) {
 	c.fn = [=]() {
 		MITCCRH<> m;
 		m.setS(S);
-		block pad[2 * B];
-		for (int64_t i = 0; i < n_ot; i += B) {
-			memcpy(pad, data->data() + 2 * i, sizeof(block) * 2 * B);
-			m.template hash<B, 2>(pad);
-		}
+		m.set_delta(Delta);
+		block h0[B], h1[B];
+		for (int64_t i = 0; i < n_ot; i += B)
+			m.template hash_pair<B>(h0, h1, data->data() + i);
 	};
 	return c;
 }
