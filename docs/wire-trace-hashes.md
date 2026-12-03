@@ -6,8 +6,8 @@ between `send_data` / `recv_data`. This doc tells you how to detect
 whether that change altered the bytes that actually cross the wire.
 
 The test is [`test/trace_hash.cpp`](../test/trace_hash.cpp). It runs
-the covered OT / sVOLE protocols (base OTs, OT extensions, both sVOLE
-flavors, in semi and malicious modes) and prints one SHA-256 digest per
+the covered OT / sVOLE protocols (base OTs, OT extensions, chosen-message OT
+over IKNP, both sVOLE flavors, in semi and malicious modes) and prints one SHA-256 digest per
 direction per protocol — derived from the IOChannel Fiat-Shamir
 transcript over a sibling channel taken from one anchor `NetIO` per
 protocol.
@@ -90,6 +90,7 @@ blast radius:
 | `*VOLE` rows change but `Ferret` doesn't | You touched the sVOLE-specific layer (mpsvole / chi-fold / bootstrap). |
 | All RCOT-mali rows change but semi don't | Malicious-mode check (chi-fold) changed. |
 | Base-OT rows change | You touched a base OT (or an EC group helper they share). |
+| `IKNP chosen` rows change but `IKNP` doesn't | You touched the chosen-message wrapper (`COT::send` / `recv`, shared by every extension) or the MITCCRH hash it uses. |
 | `SoftSpoken<2>` changes but `SoftSpoken<8>` doesn't | `k`-specific code path. |
 
 ## You changed the hash. Now what?
@@ -136,7 +137,11 @@ A hash change is not automatically bad. There are three categories:
   so an extension's outputs count only where later messages depend on
   them. An sVOLE round's LPN output first feeds the next round's
   trees: the `F2kVOLE(b9)` / `FpVOLE(b9)` rows run two whole rounds
-  for this, while the default-set sVOLE rows run part of one.
+  for this, while the default-set sVOLE rows run part of one. The
+  outputs of `send_rot` / `recv_rot` never reach the wire; they hash
+  with MITCCRH as `COT::send`'s pads do, which the `IKNP chosen` rows
+  cover, and `test_iknp`, `test_softspoken` and `test_ferret` check
+  them.
 - **Non-deterministic protocol behavior.** In a normal build every
   run differs — a deterministic-mode build is the only thing that makes hashes
   reproducible.

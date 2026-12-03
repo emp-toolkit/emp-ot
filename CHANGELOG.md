@@ -190,12 +190,17 @@ metadata is numeric (see the README's version guidance).
 - `COT::send` and `COT::send_rot` hash each correlated-OT string `q` and
   `q ⊕ Δ` under one gid with emp-tool's `MITCCRH::hash_pair`, which holds `Δ`
   (`set_delta`), instead of writing both into a pad buffer for `hash<8, 2>`.
-  The pads are the same bytes. Requires an emp-tool with `MITCCRH::hash_pair`.
+  For a given emp-tool, the pads and outputs are the same bytes as before.
+  Requires an emp-tool with `MITCCRH::hash_pair`.
 - Against an emp-tool whose MITCCRH tells the gids of a key bucket apart by a
-  linear map per slot instead of an XOR offset, the sVOLE leaf hashes change:
-  the `F2kVOLE` and `FpVOLE` rows of `test/trace_hash.baseline` and of the
-  README's table are regenerated, and both parties must run the same emp-tool.
-  The other rows are unchanged.
+  linear map per slot instead of an XOR offset, MITCCRH's outputs change, and
+  with them the chosen-message pads of `COT::send`, the outputs of
+  `send_rot` / `recv_rot` on every OT extension, and the sVOLE leaf hashes.
+  Both parties must run the same emp-tool. In `test/trace_hash.baseline` and
+  the README's table, the `F2kVOLE` and `FpVOLE` rows are regenerated, and new
+  `IKNP chosen` rows cover the chosen-message pads. The base-OT and RCOT rows
+  do not hash with MITCCRH and are unchanged. `test_iknp`, `test_softspoken`
+  and `test_ferret` check `send` / `recv` and `send_rot` / `recv_rot`.
 - `RandomCOT::send_cot` / `recv_cot` keep `rcot`'s LSB encoding for the chosen
   bits: the receiver's LSB is its choice bit and the sender's is 0. Where a
   choice flips, the sender XORs in Δ with its LSB cleared and the receiver flips

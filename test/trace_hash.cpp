@@ -98,11 +98,9 @@ static void run_svole(NetIO* io, int party, int64_t length,
     delete[] b;
 }
 
-// Base-OT runner: chosen-input send/recv. Inputs are deterministic.
-template <typename BaseOT>
-static void run_base_ot(NetIO* io, int party, int64_t length) {
-    BaseOT ot(io);
-    ot.set_sid(kTraceSid);
+// Chosen-input send/recv with deterministic inputs.
+template <typename OTType>
+static void run_chosen(OTType& ot, int party, int64_t length) {
     if (party == ALICE) {
         std::vector<block> m0(length), m1(length);
         for (int64_t i = 0; i < length; ++i) {
@@ -117,6 +115,23 @@ static void run_base_ot(NetIO* io, int party, int64_t length) {
         ot.recv(out.data(), reinterpret_cast<const bool*>(ch_buf.data()),
                 length);
     }
+}
+
+template <typename BaseOT>
+static void run_base_ot(NetIO* io, int party, int64_t length) {
+    BaseOT ot(io);
+    ot.set_sid(kTraceSid);
+    run_chosen(ot, party, length);
+}
+
+// Chosen messages over an OT extension's COT::send / recv: the sender's pads
+// hash each COT string q and q ^ Delta with MITCCRH.
+template <typename Make>
+static void run_cot_chosen(NetIO* io, int party, int64_t length, Make make,
+                           bool malicious) {
+    auto ot = make(io, malicious);
+    ot->set_sid(kTraceSid);
+    run_chosen(*ot, party, length);
 }
 
 int main(int argc, char** argv) {
@@ -151,6 +166,7 @@ int main(int argc, char** argv) {
     // in a reasonable CI window; wire-trace baseline in README.md is
     // Release-mode and won't match Debug-mode hashes.
     const int64_t base_len  = 128;
+    const int64_t chosen_len = (1LL << 15) + 3;   // ends in a short MITCCRH tile
 #ifdef NDEBUG
     const int64_t rcot_len  = (1LL << 22) + 101;
     const int64_t svole_len = 1 << 20;
@@ -212,6 +228,14 @@ int main(int argc, char** argv) {
 
         measure(party, anchor.get(), "IKNP " + mode, rcot_sf, [&](NetIO* io){
             run_rcot(io, party, rcot_len,
+                [&](IOChannel* x, bool m) {
+                    return std::unique_ptr<IKNP>(new IKNP(party, x, m));
+                }, mali);
+        });
+        // The chosen-message wrapper is shared by every extension; one row per
+        // mode covers its MITCCRH pads.
+        measure(party, anchor.get(), "IKNP chosen " + mode, rcot_sf, [&](NetIO* io){
+            run_cot_chosen(io, party, chosen_len,
                 [&](IOChannel* x, bool m) {
                     return std::unique_ptr<IKNP>(new IKNP(party, x, m));
                 }, mali);

@@ -86,6 +86,19 @@ void check_rot(T* ot, NetIO* io, int party, int64_t length) {
 	delete[] b0; delete[] b1; delete[] r; delete[] b;
 }
 
+// COT's chosen-message (send / recv) and random-OT (send_rot / recv_rot)
+// wrappers, at a length under one MITCCRH tile, one that ends in a short
+// tile, and a whole number of tiles.
+template <typename T>
+void check_cot_wrappers(T* ot, NetIO* io, int party, const char* name) {
+	for (int64_t length : {int64_t{5}, int64_t{803}, int64_t{1024}}) {
+		std::cout << name << " OT+ROT length=" << length << "\t";
+		check_ot<T>(ot, io, party, length);
+		check_rot<T>(ot, io, party, length);
+		std::cout << std::endl;
+	}
+}
+
 // Verify the receiver's RCOT outputs against the sender's: receiver XORs
 // ch[LSB(b[i])] (= 0 if LSB=0, = Δ if LSB=1) into each block; result must
 // equal sender's b. Requires the LSB-of-output choice convention

@@ -193,6 +193,10 @@ trees consume it. The `F2kVOLE(b9)` and `FpVOLE(b9)` rows run two whole
 rounds, so they cover it; the `F2kVOLE` and `FpVOLE` rows run part of one
 round at the default set.
 
+The `IKNP chosen` rows run chosen-message OT through `COT::send` / `recv`,
+which every extension shares, so they cover its MITCCRH pads. The other
+extension rows run `rcot`, which does not hash with MITCCRH.
+
 ```
 CO                     send=bf16a937d0615f5b recv=cb5a949c87c20f3b
 CSW                    send=086ebe86a9c974f7 recv=c81cf0f1b6b5fff2
@@ -204,6 +208,7 @@ BMMFrodo640            send=adfbab3965f02ed8 recv=78a210ef15cb81e2
 BMMFrodo976            send=ad1f1f8b452c3f85 recv=6e2d5ed8f0b2f091
 BMMFrodo1344           send=fcdfb4f1ac60a510 recv=fe37b19fff865880
 IKNP semi              send=c57ce16c79aa0882 recv=a6707a35a3113abd
+IKNP chosen semi       send=58a7634cebc433ad recv=dfa5dd8adf3ff743
 SoftSpoken<2> semi     send=4c3ce8d37f141bd2 recv=b10f61ff7ebd24b9
 SoftSpoken<8> semi     send=4c3ce8d37f141bd2 recv=0709b645a42e5719
 Ferret(b9) semi        send=a352a6a0bce36a7e recv=18066a26c1910592
@@ -216,6 +221,7 @@ FpVOLE semi            send=ab0612d30f413f31 recv=7cea81f45c317406
 F2kVOLE(b9) semi       send=c40a076e7bb95527 recv=1bff9306a885d815
 FpVOLE(b9) semi        send=7ac3e686b60b09c0 recv=7cea81f45c317406
 IKNP mali              send=c57ce16c79aa0882 recv=910ea5effd077968
+IKNP chosen mali       send=58a7634cebc433ad recv=ad6bd3f3e7a0d133
 SoftSpoken<2> mali     send=4c3ce8d37f141bd2 recv=3e634522669fb223
 SoftSpoken<8> mali     send=4c3ce8d37f141bd2 recv=602d2fc5382b5ef3
 Ferret(b9) mali        send=ee28dd7103c1fad1 recv=29659c4694bd356c

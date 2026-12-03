@@ -1,6 +1,7 @@
-// IKNP RCOT correctness test (semi-honest + malicious). Two-party via `run`.
-// Small fixed length so CI stays fast regardless of NDEBUG; timing lives in
-// bench/bench_iknp.cpp.
+// IKNP RCOT correctness test (semi-honest + malicious), then COT's
+// chosen-message and random-OT wrappers on the same objects. Two-party via
+// `run`. Small fixed lengths so CI stays fast regardless of NDEBUG; timing
+// lives in bench/bench_iknp.cpp.
 #include "test/test.h"
 using namespace std;
 
@@ -16,6 +17,7 @@ int main(int argc, char** argv) {
         cout << name << " RCOT\t";
         check_rcot<IKNP>(ot, io.get(), party, length);
         cout << endl;
+        check_cot_wrappers<IKNP>(ot, io.get(), party, name);
     };
 
     {

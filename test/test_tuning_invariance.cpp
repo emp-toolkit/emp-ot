@@ -251,44 +251,53 @@ static void test_lpn_batches_f2k() {
 }
 
 // ---- 4. COT chosen-input MITCCRH tile -------------------------------
-// Reproduce COT::send's hashing pattern (H=2 pads per OT) and recv's
-// (H=1) at every tile a MITCCRH call can take -- the powers of two up to
-// one 8-gid bucket -- over the same stream; the resulting pad sequences
-// must be identical (each call takes the next run of gids, so the
-// OT-index -> gid -> key map does not see the tile).
-template <int B, int H>
-static void run_mitccrh_pattern(block S, const block* in, int64_t n_ot,
-                                block* out) {
+// Reproduce COT::send's hashing pattern (hash_pair: H(q) and H(q ^ Delta)
+// per OT) and recv's (hash<B, 1>: H(q) per OT) at every tile a MITCCRH call
+// can take -- the powers of two up to one 8-gid bucket -- over the same
+// stream; the resulting pad sequences must be identical (each call takes the
+// next run of gids, so the OT-index -> gid -> key map does not see the tile).
+template <int B, bool Send>
+static void run_mitccrh_pattern(block S, block Delta, const block* in,
+                                int64_t n_ot, block* out) {
 	MITCCRH<> m;
 	m.setS(S);
-	block pad[2 * B];
+	if constexpr (Send) m.set_delta(Delta);
+	block q[B] = {}, h0[B], h1[B];
 	for (int64_t i = 0; i < n_ot; i += B) {
 		const int64_t take = std::min<int64_t>(B, n_ot - i);
-		for (int64_t j = 0; j < take; ++j)
-			for (int h = 0; h < H; ++h)
-				pad[H * j + h] = in[H * (i + j) + h];
-		m.template hash<B, H>(pad);
-		memcpy(out + H * i, pad, sizeof(block) * (size_t)(H * take));
+		memcpy(q, in + i, sizeof(block) * (size_t)take);
+		if constexpr (Send) {
+			m.template hash_pair<B>(h0, h1, q);
+			for (int64_t j = 0; j < take; ++j) {
+				out[2 * (i + j)] = h0[j];
+				out[2 * (i + j) + 1] = h1[j];
+			}
+		} else {
+			m.template hash<B, 1>(q);
+			memcpy(out + i, q, sizeof(block) * (size_t)take);
+		}
 	}
 }
 
-template <int H>
+template <bool Send>
 static void test_mitccrh_tiles(const char* mode) {
 	constexpr int64_t n_ot = 100;   // not a multiple of 8: the last tile-8 call is partial
+	constexpr int64_t n_out = (Send ? 2 : 1) * n_ot;
 	PRG prg;
-	BlockVec in(H * n_ot), ref(H * n_ot), got(H * n_ot);
-	prg.random_block(in.data(), H * n_ot);
-	block S;
+	BlockVec in(n_ot), ref(n_out), got(n_out);
+	prg.random_block(in.data(), n_ot);
+	block S, Delta;
 	prg.random_block(&S, 1);
+	prg.random_block(&Delta, 1);
 
-	run_mitccrh_pattern<8, H>(S, in.data(), n_ot, ref.data());
+	run_mitccrh_pattern<8, Send>(S, Delta, in.data(), n_ot, ref.data());
 	bool ok = true;
-	run_mitccrh_pattern<4, H>(S, in.data(), n_ot, got.data());
-	ok = ok && blocks_equal(ref.data(), got.data(), H * n_ot);
-	run_mitccrh_pattern<2, H>(S, in.data(), n_ot, got.data());
-	ok = ok && blocks_equal(ref.data(), got.data(), H * n_ot);
-	run_mitccrh_pattern<1, H>(S, in.data(), n_ot, got.data());
-	ok = ok && blocks_equal(ref.data(), got.data(), H * n_ot);
+	run_mitccrh_pattern<4, Send>(S, Delta, in.data(), n_ot, got.data());
+	ok = ok && blocks_equal(ref.data(), got.data(), n_out);
+	run_mitccrh_pattern<2, Send>(S, Delta, in.data(), n_ot, got.data());
+	ok = ok && blocks_equal(ref.data(), got.data(), n_out);
+	run_mitccrh_pattern<1, Send>(S, Delta, in.data(), n_ot, got.data());
+	ok = ok && blocks_equal(ref.data(), got.data(), n_out);
 
 	char tag[64];
 	snprintf(tag, sizeof(tag), "mitccrh tile {1,2,4,8}: %s", mode);
@@ -303,8 +312,8 @@ int main() {
 	test_cggm_tiles<true>("ferret flavor (clear LSB)");
 	test_lpn_batches();
 	test_lpn_batches_f2k();
-	test_mitccrh_tiles<2>("sender pattern (H=2)");
-	test_mitccrh_tiles<1>("receiver pattern (H=1)");
+	test_mitccrh_tiles<true>("sender pattern (hash_pair)");
+	test_mitccrh_tiles<false>("receiver pattern (hash)");
 	if (failures) {
 		cout << failures << " invariance check(s) FAILED\n";
 		return 1;
