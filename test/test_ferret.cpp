@@ -2,7 +2,9 @@
 // outputs against the sender's via check_rcot, for each LPN parameter set
 // {b9, b10, b11, b12} × {semi, mali} (b13 too in Release, where its
 // 16 MiB table and nested bootstrap stay fast), plus the common fourth-argument
-// base-OT injection API with the default LPN parameter. Two-party via `run`.
+// base-OT injection API with the default LPN parameter, and COT's
+// chosen-message and random-OT wrappers over one malicious b9 Ferret.
+// Two-party via `run`.
 //
 // Correctness only: a small fixed length keeps CI fast regardless of
 // NDEBUG. Throughput timing lives in bench/bench_ferret.cpp.
@@ -30,6 +32,11 @@ static void test_injected_base_ot(NetIO* io, int party, int64_t length) {
     cout << endl;
 }
 
+static void test_cot_wrappers(NetIO* io, int party) {
+    Ferret ot(party, io, /*malicious=*/true, nullptr, tuning::ferret_b9);
+    check_cot_wrappers<Ferret>(&ot, io, party, "Ferret b9 mali");
+}
+
 int main(int argc, char** argv) {
     int port, party;
     constexpr int length_log = 14;
@@ -53,6 +60,7 @@ int main(int argc, char** argv) {
     test_one(io.get(), party, length, /*malicious=*/true,  "b13", tuning::ferret_b13);
 #endif
     test_injected_base_ot(io.get(), party, length);
+    test_cot_wrappers(io.get(), party);
 
     return 0;
 }

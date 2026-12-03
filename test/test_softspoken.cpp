@@ -1,4 +1,5 @@
-// SoftSpoken<k> RCOT-only correctness test, k ∈ {2, 4, 8}, semi + malicious.
+// SoftSpoken<k> RCOT correctness test, k ∈ {2, 4, 8}, semi + malicious, then
+// COT's chosen-message and random-OT wrappers on a malicious SoftSpoken<2>.
 // Two-party via `run` (loopback). Small fixed length so CI stays fast; the
 // generated RCOT outputs are asserted via check_rcot.
 #include "test/test.h"
@@ -30,6 +31,11 @@ int main(int argc, char** argv) {
     run_k<2>(io.get(), party, length);
     run_k<4>(io.get(), party, length);
     run_k<8>(io.get(), party, length);
+    cout << endl;
+    {
+        auto ot = std::make_unique<SoftSpoken<2>>(party, io.get(), /*malicious=*/true);
+        check_cot_wrappers(ot.get(), io.get(), party, "SoftSpoken<2> mali");
+    }
 
     return 0;
 }
