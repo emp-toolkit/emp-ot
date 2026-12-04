@@ -187,6 +187,12 @@ metadata is numeric (see the README's version guidance).
 
 ### Changed
 
+- `CO`, `CSW` and `PVW` run over P-384, the default curve of emp-tool's
+  `ECGroup`, instead of P-256. A point is 97 bytes on the wire instead of 65.
+  Their transcripts change, and so does every extension transcript that
+  bootstraps from them: both parties must upgrade together, and those
+  `test/trace_hash.baseline` rows are regenerated. The `BMM` rows are
+  unchanged.
 - `COT::send` and `COT::send_rot` hash each correlated-OT string `q` and
   `q ⊕ Δ` under one gid with emp-tool's `MITCCRH::hash_pair`, which holds `Δ`
   (`set_delta`), instead of writing both into a pad buffer for `hash<8, 2>`.

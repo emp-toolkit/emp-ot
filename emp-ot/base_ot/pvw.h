@@ -61,10 +61,10 @@ class PVW: public OT { public:
 	}
 
 	// s·P + t·Q, both scalars secret. A two-point product shares its doublings
-	// between the terms. OpenSSL's dedicated P-256 code (nistz256, nistp256)
-	// computes it in constant time, as it does a single-point product; the
-	// generic prime-field methods, and the s390x code, use variable-time wNAF
-	// for more than one point. So the two-point product is taken only on
+	// between the terms. OpenSSL's dedicated curve code (nistp384; nistz256
+	// and nistp256 for P-256) computes it in constant time, as it does a
+	// single-point product; the generic prime-field methods, and the s390x
+	// code, use variable-time wNAF for more than one point. So the two-point product is taken only on
 	// x86-64 and AArch64 and only off the generic methods; otherwise the sum
 	// is built from two single-point products. EC_POINTs_mul and the method
 	// queries are deprecated since OpenSSL 3.0 and absent from no-deprecated

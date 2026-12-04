@@ -198,41 +198,41 @@ which every extension shares, so they cover its MITCCRH pads. The other
 extension rows run `rcot`, which does not hash with MITCCRH.
 
 ```
-CO                     send=bf16a937d0615f5b recv=cb5a949c87c20f3b
-CSW                    send=086ebe86a9c974f7 recv=c81cf0f1b6b5fff2
-PVW                    send=47c055b777bd9628 recv=07849b4920a504c5
+CO                     send=f93284d0ca2c4727 recv=c2ca81aa28808a2a
+CSW                    send=3a9faf14a98d9925 recv=961af240bbd3bd73
+PVW                    send=11d9fc8aa5684dd4 recv=42c08811aae41e60
 BMM                    send=449bbc3660995d19 recv=98cf14739616ef9a
 BMM768                 send=f4db57820aa2d2b9 recv=e78454a9f4093821
 BMM1024                send=c9c54a8df0bac3d3 recv=a805fdf242443556
 BMMFrodo640            send=adfbab3965f02ed8 recv=78a210ef15cb81e2
 BMMFrodo976            send=ad1f1f8b452c3f85 recv=6e2d5ed8f0b2f091
 BMMFrodo1344           send=fcdfb4f1ac60a510 recv=fe37b19fff865880
-IKNP semi              send=c57ce16c79aa0882 recv=a6707a35a3113abd
-IKNP chosen semi       send=58a7634cebc433ad recv=dfa5dd8adf3ff743
-SoftSpoken<2> semi     send=4c3ce8d37f141bd2 recv=b10f61ff7ebd24b9
-SoftSpoken<8> semi     send=4c3ce8d37f141bd2 recv=0709b645a42e5719
-Ferret(b9) semi        send=a352a6a0bce36a7e recv=18066a26c1910592
-SilentFerret(b9) semi  send=a352a6a0bce36a7e recv=18066a26c1910592
-Ferret(b9) seeded semi send=0e1d8f3bb9b91ef5 recv=52f4c471d04478b0
-SilentFerret(b9) seeded semi send=0e1d8f3bb9b91ef5 recv=52f4c471d04478b0
-Ferret(b11) seeded semi send=423ee54735a0e78e recv=f9a147356aac2d2e
-F2kVOLE semi           send=4b242f7c8f19708a recv=71db3811f69009a5
-FpVOLE semi            send=ab0612d30f413f31 recv=7cea81f45c317406
-F2kVOLE(b9) semi       send=c40a076e7bb95527 recv=1bff9306a885d815
-FpVOLE(b9) semi        send=7ac3e686b60b09c0 recv=7cea81f45c317406
-IKNP mali              send=c57ce16c79aa0882 recv=910ea5effd077968
-IKNP chosen mali       send=58a7634cebc433ad recv=ad6bd3f3e7a0d133
-SoftSpoken<2> mali     send=4c3ce8d37f141bd2 recv=3e634522669fb223
-SoftSpoken<8> mali     send=4c3ce8d37f141bd2 recv=602d2fc5382b5ef3
-Ferret(b9) mali        send=ee28dd7103c1fad1 recv=29659c4694bd356c
-SilentFerret(b9) mali  send=ee28dd7103c1fad1 recv=29659c4694bd356c
-Ferret(b9) seeded mali send=cfe0bdd0d4e4435c recv=4fb4b0cf83778d22
-SilentFerret(b9) seeded mali send=cfe0bdd0d4e4435c recv=4fb4b0cf83778d22
-Ferret(b11) seeded mali send=a90a915fcbf62434 recv=9c952078e8972d3d
-F2kVOLE mali           send=7fc8cf3d3da44c3c recv=b020e1155e9fb32f
-FpVOLE mali            send=5ff6708c4e6d62c0 recv=c9f519499f7ec1a9
-F2kVOLE(b9) mali       send=58eaf5ed2c016476 recv=d4acca13c816aca9
-FpVOLE(b9) mali        send=b12433830499f3eb recv=69aef4dcf389a79e
+IKNP semi              send=287955448d755465 recv=cd04c7cd34a67cbf
+IKNP chosen semi       send=84966b1094a7e10a recv=cbb1d60ff71c018b
+SoftSpoken<2> semi     send=13ed15521151897e recv=7a79dccb6607f2bc
+SoftSpoken<8> semi     send=13ed15521151897e recv=f48fae6bb792f728
+Ferret(b9) semi        send=3fc07e946f555717 recv=066073053c6992d4
+SilentFerret(b9) semi  send=3fc07e946f555717 recv=066073053c6992d4
+Ferret(b9) seeded semi send=b527bfe86d83e95e recv=9e3b8ccedfc40c3c
+SilentFerret(b9) seeded semi send=b527bfe86d83e95e recv=9e3b8ccedfc40c3c
+Ferret(b11) seeded semi send=644d60fb94567b3f recv=04fbd436fa2e496f
+F2kVOLE semi           send=b9db3af8d32cc93e recv=b3407775a1577c60
+FpVOLE semi            send=493c031b8b958f99 recv=3fdc63f9a651b615
+F2kVOLE(b9) semi       send=64741d02cc2e05d5 recv=f084ce3eaa5ddca6
+FpVOLE(b9) semi        send=b4fd45c864929675 recv=3fdc63f9a651b615
+IKNP mali              send=287955448d755465 recv=a40120973b3b3c45
+IKNP chosen mali       send=84966b1094a7e10a recv=c543b6b213e6aedd
+SoftSpoken<2> mali     send=13ed15521151897e recv=4a367a76f7926235
+SoftSpoken<8> mali     send=13ed15521151897e recv=dac3f1a077e99bdf
+Ferret(b9) mali        send=334ddb5fcd455ea7 recv=e751eba923b51545
+SilentFerret(b9) mali  send=334ddb5fcd455ea7 recv=e751eba923b51545
+Ferret(b9) seeded mali send=6d1a90865ca9e838 recv=fe8ff7b1edb216e6
+SilentFerret(b9) seeded mali send=6d1a90865ca9e838 recv=fe8ff7b1edb216e6
+Ferret(b11) seeded mali send=c4ede73850311f44 recv=2ebf30f4042bcc3f
+F2kVOLE mali           send=9b841da2e39f7535 recv=a0815b32610a4fae
+FpVOLE mali            send=b3cc32b26341a415 recv=383a76e7f4d37a7a
+F2kVOLE(b9) mali       send=b0948dafcdb499ed recv=d009db845a9581cd
+FpVOLE(b9) mali        send=71b4bfa92a34b911 recv=63f4d27ebbb8d646
 ```
 
 ## Usage
@@ -581,15 +581,21 @@ send/recv bytes are deterministic).
 
 | Protocol     | Time   |  Send B |  Recv B | Security                                     |
 |--------------|-------:|--------:|--------:|----------------------------------------------|
-| `CO`       | 6.0 ms |   4,165 |   8,832 | semi-honest                                  |
-| `CSW`      | 5.6 ms |   6,229 |   8,864 | malicious-secure (CDH + RO)                  |
-| `PVW`      |  23 ms |  39,424 |  17,664 | malicious-secure (DDH messy mode)            |
+| `CO`       |  41 ms |   4,197 |  12,928 | semi-honest                                  |
+| `CSW`      |  40 ms |   6,261 |  12,960 | malicious-secure (CDH + RO)                  |
+| `PVW`      | 157 ms |  55,808 |  25,856 | malicious-secure (DDH messy mode)            |
 | `BMM`      | 2.0 ms | 196,608 | 106,496 | malicious-secure, post-quantum (over ML-KEM-512 internals) |
 | `BMM768`   | 3.2 ms | 278,528 | 155,648 | malicious-secure, post-quantum (over ML-KEM-768 internals) |
 | `BMM1024`  | 4.6 ms | 401,408 | 204,800 | malicious-secure, post-quantum (over ML-KEM-1024 internals) |
 | `BMMFrodo640`  |  66 ms | 2,488,320 | 1,239,040 | malicious-secure, post-quantum (over FrodoPKE-640) |
 | `BMMFrodo976`  | 116 ms | 4,030,464 | 2,009,088 | malicious-secure, post-quantum (over FrodoPKE-976) |
 | `BMMFrodo1344` | 194 ms | 5,537,792 | 2,762,752 | malicious-secure, post-quantum (over FrodoPKE-1344) |
+
+The `CO`, `CSW` and `PVW` times are measured with OpenSSL 4.1.1 built with
+`enable-ec_nistp_64_gcc_128`, which has dedicated P-384 code. An older
+OpenSSL may be slower: with Ubuntu 22.04's OpenSSL 3.0.2, which runs P-384
+on its generic prime-field code, the three take 117 ms, 116 ms and 591 ms.
+The other rows are measured with OpenSSL 3.0.2.
 
 ### OT extensions (RCOT throughput)
 
