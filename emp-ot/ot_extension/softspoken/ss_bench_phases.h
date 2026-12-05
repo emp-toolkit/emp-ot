@@ -3,7 +3,7 @@
 
 // Optional per-phase wall-clock instrumentation for the SoftSpoken chunk
 // pipelines. Build with -DEMP_BENCH_PHASES to time each stage (butterfly /
-// wire / derand / transpose / combine) per role and print a ns/OT
+// io / derand / transpose / combine) per role and print a ns/OT
 // breakdown to stderr at every session end(). Off by default: production
 // builds compile every macro below to nothing and carry no timers. The
 // scopes sit at section granularity (a handful of steady_clock reads per

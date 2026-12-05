@@ -1,4 +1,4 @@
-# `make tune` — per-machine sweep of the LOCAL tuning knobs.
+# The `tune` target — per-machine sweep of the LOCAL tuning knobs.
 #
 # The tuner uses header-only kernels and links no emp-ot objects, so it
 # can be built and run BEFORE the library compiles. That is what makes

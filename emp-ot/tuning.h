@@ -13,7 +13,7 @@
 // they're the most-tuned knobs in the codebase, and keeping them next
 // to the perf knobs makes "what changes if I bump this" easier to see.
 //
-// ===== Per-build-directory overrides (`make tune`) =====
+// ===== Per-build-directory overrides (the `tune` target) =====
 //
 // LOCAL-class knobs — scheduling/layout only, output- and wire-invariant,
 // so parties may differ freely (see docs/performance-tuning.md for the
@@ -153,7 +153,7 @@ inline constexpr int64_t iknp_chunk_ots = 2048;
 // identical for every power-of-two tile; only the call granularity changes
 // (test_tuning_invariance asserts this). A MITCCRH call runs under one
 // key, so the tile is at most 2^ReuseShift = 8. Pinned: no measured host
-// has beaten the default beyond noise (`make tune` still sweeps it for
+// has beaten the default beyond noise (the `tune` target still sweeps it for
 // the record).
 inline constexpr int64_t cot_chosen_input_tile = 8;
 
@@ -199,7 +199,7 @@ inline constexpr int64_t mp_gadget_flush_trees = 128;
 // AES streams in flight (covers aesenc latency on multi-pipe parts) but
 // a bigger basic block + register working set. Measured optima diverge
 // by vendor AND by k — hence per-machine, per-k knobs, never a default
-// change. NOTE: `make tune` auto-emits only the k=8 knob; at k<=4 the
+// change. NOTE: the `tune` target emits only the k=8 knob; at k<=4 the
 // e2e optimum is dominated by two-party chunk scheduling that no
 // single-process sweep can rank (verified misses in both directions),
 // so K2/K4 are manual-only — see docs/performance-tuning.md.

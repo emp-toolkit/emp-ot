@@ -1,10 +1,16 @@
 # Class organization
 
-The repo has two protocol families (OT extensions and sVOLE
-extensions) sharing one streaming skeleton, one inner sibling-OT
-gadget, one LPN amplifier, and one Half-Tree cGGM. This doc is the
-map: who inherits from whom, who templates over what, and where each
-responsibility lives.
+The repo has two protocol families: OT extensions and sVOLE (subfield
+vector oblivious linear evaluation) extensions. They share four pieces:
+
+- one streaming base class (the begin / next / end lifecycle);
+- one multi-point gadget, which runs the per-tree sibling OTs;
+- one LPN amplifier, which turns the gadget's sparse output into a
+  dense correlation;
+- one Half-Tree cGGM (correlated GGM tree) builder.
+
+This doc is the map: who inherits from whom, which class is templated
+on what, and where each responsibility lives.
 
 ## Top-level layout
 
@@ -14,8 +20,10 @@ emp-ot/
 │   ├── streaming_extension.h    StreamingExtension<Element>
 │   ├── mp_gadget.h              MultiPointGadget{Sender,Receiver}<AuthValue>
 │   ├── lpn.h                    Lpn<AuthValue, d>
-│   └── cggm.h                   namespace cggm { build_sender, eval_receiver }
+│   ├── cggm.h                   namespace cggm { build_sender, eval_receiver }
+│   └── table_alloc.h            LpnTableAllocator (round carry buffers of Ferret + sVOLE)
 │
+├── emp-ot.h               umbrella header (includes every protocol below)
 ├── ot.h                   OT / COT / RandomCOT abstract interfaces
 ├── tuning.h               PrimalLPNParameter + tuned constants
 │
@@ -27,8 +35,9 @@ emp-ot/
 │   ├── mlkem/                   BMM's body + its ML-KEM calls into third_party/mlkem-native, one file per level
 │   ├── bmm_frodo.h              BMMFrodo_T<640|976|1344> (the same OT over FrodoPKE; PQ, unstructured LWE)
 │   ├── frodo/                   BMMFrodo's body + its FrodoPKE calls into third_party/frodokem, one file per level
-│   └── aesop_ot/                AESOPOT4_T<512|768|1024> (two-message 1-out-of-4 OT over K-PKE; PQ) and
-│                                AESOPOT_T, binary OTs in pairs over it; its K-PKE is in mlkem/
+│   ├── aesop_ot/                AESOPOT4_T<512|768|1024> (two-message 1-out-of-4 OT over K-PKE; PQ) and
+│   │                            AESOPOT_T, binary OTs in pairs over it; its K-PKE is in mlkem/
+│   └── base_ot_select.h         BaseOtKind + make_base_ot (pick a base OT at run time)
 │
 ├── ot_extension/          RandomCOT extensions
 │   ├── ot_extension.h           OTExtension base
@@ -79,10 +88,18 @@ emp-ot/
 ```
 
 `StreamingExtension<Element>` (in `common/streaming_extension.h`) is
-the only place the begin/next/end lifecycle, leftover buffer, and FS
-plumbing live. Both protocol families share it; their concrete
-classes differ in `Element` (`block` for RCOT, `AuthValueXxx` for
-sVOLE) and the protocol-specific surface they add on top.
+the only place that holds:
+
+- the begin / next / end lifecycle;
+- the leftover buffer, which keeps the unused tail of a chunk for the
+  next call;
+- the session tripwire: the `enter_session_` / `exit_session_` /
+  `expect_in_session_` helpers, which fail when begin / next / end
+  are called out of order.
+
+Both protocol families share it. Their concrete classes differ in two
+ways: the `Element` type (`block` for random COT, `AuthValueXxx` for
+sVOLE), and the protocol-specific API each adds on top.
 
 ## OTExtension and its subclasses
 
@@ -105,28 +122,32 @@ OTExtension : public RandomCOT, public StreamingExtension<block>
     ├── IKNP                    (inline party-dispatch to
     │                            send/recv_{begin,next,end}_)
     ├── SoftSpoken<k, kChunkBlocks>  (same shape as IKNP)
-    ├── Ferret                  (unified body per stage; party-dispatch
-    │                            inside the per-tree helpers)
+    └── Ferret                  (unified body per stage; party-dispatch
+                                 inside the per-tree helpers)
         └── SilentFerret        (public subclass of Ferret; prepays
                                  each round's corrections in begin())
 ```
 
-**Subclass choice — inline party-dispatch vs unified body.** IKNP and
-SoftSpoken have genuinely different code paths for sender vs receiver
-(different base OT directions, different per-row work), so their
-`begin/next/end` each start with `if (is_ot_sender())` and delegate
-to private non-virtual `send_*_` / `recv_*_` helpers. Ferret's
-send/recv bodies are the same shape up to a party-test (both run a
-multi-point gadget + LPN slice loop), so its `begin/next/end` have
-one unified body each, and the per-tree helpers
-(`bootstrap_/inner_run_begin_/process_one_tree_/inner_run_end_/run_refill_`)
-party-dispatch internally.
+**Subclass choice — inline party-dispatch vs unified body.** The
+subclasses split the sender's and the receiver's code in two ways:
 
-Ferret derives its public LPN matrix from its session id: the one set with
-`set_sid`, or else the channel's next session id, taken at bootstrap. With
-seeded choices (`set_choice_seed`) it derives the matrix from the caller's LPN
-seed instead, and its bootstrap SoftSpoken stays alive (malicious mode) to mask
-every consistency check with fresh COTs.
+- **IKNP and SoftSpoken** have different code paths for the two roles
+  (different base OT directions, different per-row work). Each of
+  their `begin/next/end` starts with `if (is_ot_sender())` and
+  delegates to private non-virtual `send_*_` / `recv_*_` helpers.
+- **Ferret**'s two roles have the same shape: both run a multi-point
+  gadget and an LPN slice loop. Its `begin/next/end` have one unified
+  body each, and the per-tree helpers
+  (`bootstrap_/inner_run_begin_/process_one_tree_/inner_run_end_/run_refill_`)
+  test the party internally.
+
+Ferret derives its public LPN matrix from its session id. That id is the
+one set with `set_sid`, or else the channel's next session id, taken at
+bootstrap.
+
+With seeded choices (`set_choice_seed`), Ferret derives the matrix from the
+caller's LPN seed instead. In malicious mode its bootstrap SoftSpoken then
+stays alive, to mask every consistency check with fresh COTs.
 
 ## Svole — one template, two carriers, two policies
 
@@ -148,21 +169,25 @@ Svole<AuthValue> : public StreamingExtension<AuthValue>
                                                                                 resolve_delta = random nonzero Fp element
 ```
 
-`F2kVOLE` and `FpVOLE` are template aliases defaulting to
-`Svole<AuthValueF2k>` and `Svole<AuthValueFp>` respectively (each takes
-a carrier parameter, so callers write `F2kVOLE<>` / `FpVOLE<>`).
+`F2kVOLE` and `FpVOLE` are template aliases. They default to
+`Svole<AuthValueF2k>` and `Svole<AuthValueFp>`. Each takes a carrier
+parameter, so callers write `F2kVOLE<>` / `FpVOLE<>`.
 
 Like Ferret, Svole derives its public LPN matrix from the session id:
-`svole_lpn_seed(AuthValue::kLpnSeedDomain, sid)` = `RO(domain, sid)`, installed
-once at bootstrap, after the session id is fixed (the one set with `set_sid`, or
-else the channel's next session id). `FpVOLE`'s pre-stage matrix uses its own
-domain, and the nested `F2kVOLE` bootstrap instance gets a derived child sid.
+
+- The seed is `svole_lpn_seed(AuthValue::kLpnSeedDomain, sid)` =
+  `RO(domain, sid)`.
+- It is installed once at bootstrap, after the session id is fixed. That
+  id is the one set with `set_sid`, or else the channel's next session id.
+- `FpVOLE`'s pre-stage matrix uses its own domain.
+- The nested `F2kVOLE` bootstrap instance gets a derived child sid.
 
 ## The carrier (AuthValueXxx) is the protocol description
 
-`Svole`, `MultiPointGadget`, and `Lpn` are all templated on the
-carrier. The carrier provides everything those generic classes need
-in one place:
+A carrier is the `AuthValueXxx` struct that holds one output element
+(its `mac`, and for sVOLE its `val`). `Svole`, `MultiPointGadget`, and
+`Lpn` are all templated on the carrier. The carrier provides
+everything those generic classes need in one place:
 
 ```
 struct AuthValueXxx {
@@ -182,6 +207,7 @@ struct AuthValueXxx {
   static void expand_chi(block seed, F* out, int64_t n);
   static void accumulate_VW(F& acc, const F* chi,
                             const AuthValueXxx* leaves, int64_t n);
+  struct MacSum { void add(F); F value(); };        // sVOLE: Σ mac over a tree
 
   // LPN ops (for Lpn<AuthValueXxx, d>): unit matrix entries ...
   static constexpr int kLpnSafeAddsPerReduce;
@@ -209,19 +235,19 @@ There are three concrete carriers:
 | `AuthValueF2k`     | `svole/f2k_vole.h`        | `block`  | yes | yes | `kHasSecretSum=true`,  `kClearLeafLSB=false`, `FTyped`, `kLpnCoefficients` |
 | `AuthValueFp`      | `svole/fp_vole.h`         | `uint64` | yes | yes | `kHasSecretSum=true`,  `kClearLeafLSB=false`, `FTyped` |
 
-Ferret's carrier is unusual: it's a single `block mac` field
-(layout-equivalent to `block` so the gadget reinterprets directly).
-There's no `val` because Ferret RCOT doesn't have a per-leaf value —
-the choice bit is encoded in the LSB.
+Ferret's carrier is unusual. It is a single `block mac` field, with
+the same layout as `block`, so the gadget reinterprets it directly.
+It has no `val`, because a Ferret random COT has no per-leaf value:
+the choice bit is the lowest bit of the block.
 
 ## The inner gadget: MultiPointGadget
 
-Both Ferret and Svole run a sequence of cGGM trees and ship a
-per-tree correction on the wire. That logic lives in
+Both Ferret and Svole run a sequence of cGGM trees and send a
+per-tree correction. That logic lives in
 `MultiPointGadget{Sender,Receiver}<AuthValue>` (`common/mp_gadget.h`),
-templated on the carrier. The carrier's `kHasSecretSum`,
-`kClearLeafLSB`, and `kChiFoldFlavor` traits select compile-time
-branches:
+templated on the carrier. Three carrier traits select its branches at
+compile time: `kHasSecretSum`, `kClearLeafLSB`, and `kChiFoldFlavor`
+(which round-final consistency check, the "chi-fold", to run).
 
 ```
                     MultiPointGadgetSender<AuthValue>
@@ -261,28 +287,41 @@ using MPCOT_Receiver = MultiPointGadgetReceiver<AuthValueFerret>;
 
 `Lpn<AuthValue, d>` (in `common/lpn.h`) is the linear-code amplifier
 that turns the sparse output of the multi-point gadget into a dense
-correlation. It's templated on the carrier; the carrier provides
-`auth_add_into / auth_partial_reduce / auth_final_reduce` and the
-`kLpnSafeAddsPerReduce` integer that controls reduce frequency. A carrier
-that declares `kLpnCoefficients` (`AuthValueF2k`) instead gets its own
-pseudorandom GF(2^128) element on every matrix entry: rows are folded four
-at a time with emp-tool's `vector_inn_prdt_sum_red_x4`, one reduction per
-output, and a party whose val half is zero (the Δ-holder) folds the mac half
-only (`fold_mac_only`). The coefficients come from the same PRG stream as
-the indices, laid out per group of four rows, so outputs do not depend on the
-tuned batch size. The `compute_slice_sink` variant (unit-entry carriers)
-consumes the identical PRG range and produces the identical finalized values
-as `compute_slice`, but delivers them to a caller-supplied sink instead of
+correlation. It is templated on the carrier, and comes in two kinds.
+
+**Unit matrix entries.** The carrier provides
+`auth_add_into / auth_partial_reduce / auth_final_reduce`, and the
+integer `kLpnSafeAddsPerReduce`, which sets how often to reduce.
+
+**A coefficient per entry.** A carrier that declares `kLpnCoefficients`
+(`AuthValueF2k`) instead gets its own pseudorandom GF(2^128) element on
+every matrix entry:
+
+- Rows are folded four at a time with emp-tool's
+  `vector_inn_prdt_sum_red_x4`, with one reduction per output.
+- A party whose val half is zero (the Δ-holder) folds the mac half only
+  (`fold_mac_only`).
+- The coefficients come from the same PRG stream as the indices, laid out
+  per group of four rows, so outputs do not depend on the tuned batch size.
+
+`compute_slice_sink` is a variant of `compute_slice` for unit-entry
+carriers. It consumes the identical PRG range and produces the identical
+finalized values, but delivers them to a caller-supplied sink instead of
 storing them back to the initial buffer.
 
-`namespace emp::cggm` (in `common/cggm.h`) is the Half-Tree cGGM tree
-build/eval. It's a free-function namespace, no class, no
-templating on AuthValue — it just writes `block` leaves. Used by
-`MultiPointGadget` and by SoftSpoken's PPRF tree. Every tree hashes under
-its own public AES key, which the caller passes in. `cggm::TreeKeys` derives
-the key of tree (round, index) from a session id that the tree builder holds
-alone: the multi-point gadget takes one from its owner (`set_sid`, a derived
-child of the owner's id), and SoftSpoken derives one at bootstrap.
+`namespace emp::cggm` (in `common/cggm.h`) builds and evaluates the
+Half-Tree cGGM tree. It is a namespace of free functions: no class, and
+no template on AuthValue, since it only writes `block` leaves.
+`MultiPointGadget` uses it, and so does SoftSpoken for its PPRF
+(puncturable PRF) tree.
+
+Every tree hashes under its own public AES key, which the caller passes
+in. `cggm::TreeKeys` derives the key of tree (round, index) from a session
+id that the tree builder holds alone:
+
+- the multi-point gadget takes one from its owner (`set_sid`, a derived
+  child of the owner's id);
+- SoftSpoken derives one at bootstrap.
 
 ## Putting it together: data-flow for a single sVOLE round
 
@@ -311,14 +350,18 @@ child of the owner's id), and SoftSpoken derives one at bootstrap.
                      inner_run_end_ (chi-fold check via gadget_send_->run_end_typed)
 ```
 
-For Ferret RCOT the picture is the same with these substitutions:
-`Svole` → `Ferret`, `carry_*` hold raw blocks (`BlockVec`),
-`gadget_*` is a `MultiPointGadget<AuthValueFerret>` (= `MPCOT_*`),
-`lpn_` is `Lpn<AuthValueFerret, 10>`.
+For Ferret's random COT the picture is the same, with these
+substitutions:
+
+- `Svole` → `Ferret`;
+- `carry_*` hold raw blocks (`LpnTableBlockVec`);
+- `gadget_*` is a `MultiPointGadget{Sender,Receiver}<AuthValueFerret>`
+  (= `MPCOT_*`);
+- `lpn_` is `Lpn<AuthValueFerret, 10>`.
 
 ## See also
 
 - [`streaming-api.md`](streaming-api.md) — the
   begin/next/end/run/leftover lifecycle in detail.
-- [`wire-trace-hashes.md`](wire-trace-hashes.md) — how to verify a
-  refactor didn't move any wire bytes.
+- [`wire-trace-hashes.md`](wire-trace-hashes.md) — how to verify that
+  a refactor moved no wire bytes.

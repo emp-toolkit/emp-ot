@@ -1,4 +1,4 @@
-// Output-invariance of every LOCAL-class knob that `make tune` sweeps
+// Output-invariance of every LOCAL-class knob that the `tune` target sweeps
 // (see tuning.h "Per-build-directory overrides"). For each knob, run
 // the same computation at the extreme candidate values and assert
 // bit-identical results — a knob that shapes outputs (and therefore

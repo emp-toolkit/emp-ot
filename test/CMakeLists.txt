@@ -70,7 +70,7 @@ add_test(NAME test_tuning_local
          WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
 set_tests_properties(test_tuning_local PROPERTIES TIMEOUT 30)
 
-# Output-invariance of the `make tune` LOCAL knobs (single-process).
+# Output-invariance of the LOCAL knobs that the `tune` target sets (single-process).
 add_test_case(test_tuning_invariance)
 
 # LPN fold over GF(2^128) and F_p against a per-entry reference

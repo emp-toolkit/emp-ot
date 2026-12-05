@@ -22,16 +22,17 @@ include(CMakePackageConfigHelpers)
 option(EMP_OT_BUILD_TESTS "Build emp-ot tests"            ${PROJECT_IS_TOP_LEVEL})
 option(EMP_OT_INSTALL     "Generate install / export rules" ${PROJECT_IS_TOP_LEVEL})
 
-# Native top-level Release builds run the tuning sweep automatically, once
-# per build directory (skipped while the build dir already holds a tuned or
-# manually overridden tuning_local.h; see docs/performance-tuning.md).
-# Debug/unspecified build types, subproject consumers, and cross-compiles
-# never auto-tune: the sweep is a measurement of THIS machine's optimized
-# code. EMP_OT_AUTO_TUNE selects the policy; EMP_OT_AUTO_TUNE_ACTIVE is the
-# effective native-Release gate, kept separate so a cached ON cannot leak
-# into a later Debug or cross-build reconfiguration. OFF disables the
-# automatic sweep and the legacy-file migration below; a result written by
-# the explicit `tune` target still applies until `tune-clean`.
+# Native top-level Release builds run the tuning sweep automatically, once per
+# build directory (skipped while the build dir already holds a tuned or
+# manually overridden tuning_local.h; see docs/performance-tuning.md). Other
+# build types (an unset one defaults to Release above), subproject consumers,
+# and cross-compiles never auto-tune: the sweep is a measurement of THIS
+# machine's optimized code. EMP_OT_AUTO_TUNE selects the policy;
+# EMP_OT_AUTO_TUNE_ACTIVE is the effective native-Release gate, kept separate
+# so a cached ON cannot leak into a later Debug or cross-build
+# reconfiguration. OFF disables the automatic sweep and the legacy-file
+# migration below; a result written by the explicit `tune` target still
+# applies until `tune-clean`.
 set(_EMP_OT_AUTO_TUNE_ELIGIBLE OFF)
 if(PROJECT_IS_TOP_LEVEL AND CMAKE_BUILD_TYPE STREQUAL "Release"
    AND NOT CMAKE_CROSSCOMPILING)

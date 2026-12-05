@@ -1,9 +1,8 @@
-// Per-protocol wire-trace hash. For each OT / sVOLE protocol in the
-// repo, opens a fresh NetIO + Fiat-Shamir, runs the protocol, prints
-// the FS send/recv digests, then tears down the NetIO. A fresh
-// connection per protocol gives every protocol independent state and
-// independent FS transcripts — the hashes depend only on that one
-// protocol's wire bytes.
+// Per-protocol wire-trace hash. One NetIO connection, the anchor, serves the
+// whole run. Each OT / sVOLE protocol runs on a fresh sibling channel of it
+// with Fiat-Shamir enabled, from a reset deterministic seed state and under
+// one pinned session id, and ALICE prints the channel's send/recv digests. So
+// each row depends only on that one protocol's wire bytes.
 //
 // Refactor verification, in a Release tree configured against an emp-tool
 // built with -DEMP_DETERMINISTIC_MODE=ON (docs/wire-trace-hashes.md):

@@ -39,26 +39,32 @@ the round's samples: the same secret and the same per-block noise, in fewer bloc
 An attack on the prefix is an attack on the full round with the rest discarded, so
 the full-round figures cover it.
 
-The field `F` is F₂ for `Ferret` and `SilentFerret`, F_p with p = 2⁶¹ − 1 for
-`FpVOLE`, where a repeated row gives the coefficient 2, and GF(2¹²⁸) for `F2kVOLE`,
-with the per-entry coefficients above. Over GF(2¹²⁸), 0/1 entries would let the
-instance split into 128 binary instances, one per bit plane, sharing one noise
-support; F_p has no such planes. The large-field figures cover `FpVOLE` and `F2kVOLE`
-alike.
+The field `F` depends on the protocol:
+
+- `Ferret` and `SilentFerret`: F₂.
+- `FpVOLE`: F_p with p = 2⁶¹ − 1, where a repeated row gives the coefficient 2.
+- `F2kVOLE`: GF(2¹²⁸), with the per-entry coefficients above. Over GF(2¹²⁸), 0/1
+  entries would let the instance split into 128 binary instances, one per bit
+  plane, sharing one noise support; F_p has no such planes.
+
+The large-field figures cover `FpVOLE` and `F2kVOLE` alike.
 
 Semi-honest mode is plain regular LPN. Malicious mode is the "LPN with static
-leakage" of Ferret (CCS 2020, eprint 2020/924, Def. 4): once per round (once per prepaid batch for
-`SilentFerret`) the sender learns whether the chi-fold check passed, one
-selective-failure query on the round's noise positions. The paper answers that
-query before releasing outputs; `Ferret::next()` releases a round's COTs, and an
-sVOLE's `next()` its outputs, before `end()` runs the check, so outputs must be
-treated as provisional until `check()` or `end()` (README, *Streaming RCOT*).
+leakage" of Ferret (CCS 2020, eprint 2020/924, Def. 4). Once per round (once per
+prepaid batch for `SilentFerret`) the sender learns whether the chi-fold
+consistency check passed. That is one selective-failure query on the round's noise
+positions.
+
+The paper answers that query before releasing outputs. emp-ot releases first:
+`Ferret::next()` releases a round's COTs (correlated OTs), and an sVOLE's `next()`
+its outputs, before `end()` runs the check. So outputs must be treated as
+provisional until `check()` or `end()` (README, *Streaming RCOT*).
 
 Two compositions depart from the papers' setting. No published proof covers them, and
 we know no attack on either:
 
 - **Half-Tree trees under Ferret's check.** The MPCOT trees are Half-Tree correlated
-  GGM trees (eprint 2022/1431). They realize Ferret's single-point COT only with
+  GGM (cGGM) trees (eprint 2022/1431). They realize Ferret's single-point COT only with
   global-key queries, because the receiver's reconstructed leaves XOR to a public
   constant. The chi-fold check needs only `v ⊕ w = e_α·Δ`, which the trees give.
 - **SilentFerret's batched check.** One check spans K rounds, and rounds 2 to K take
@@ -89,8 +95,8 @@ we know no attack on either:
 
 Each round uses a fresh secret and fresh matrix columns: the matrix PRG keeps
 advancing across trees and rounds. The secret is the receiver's choice bits on the
-`k` base COTs reserved for it, hidden by the bootstrap in the first round and by the
-previous round's LPN in every later round.
+`k` base COTs reserved for it. The bootstrap hides it in the first round, and the
+previous round's LPN hides it in every later round.
 
 ## 2. The parameter sets and where they live
 
@@ -113,7 +119,7 @@ In the code:
 | `PrimalLPNParameter`, its derived `k`, `M`, `refill_trees`, and `validate_primal_lpn_parameter` | [`emp-ot/tuning.h`](../emp-ot/tuning.h) |
 | `d = 10` | `tuning::lpn_d` in [`emp-ot/tuning.h`](../emp-ot/tuning.h) |
 | The matrix: `idx = r & (k−1)` from an AES-CTR PRG; for `F2kVOLE`, one GF(2¹²⁸) coefficient block per entry from the same stream | `Lpn` in [`emp-ot/common/lpn.h`](../emp-ot/common/lpn.h) |
-| The matrix seed: `RO("emp-ot:ferret:lpn-seed", sid)`, or with seeded choices `RO("emp-ot:ferret:lpn-matrix-seed", root)` absorbing `t`, `logk` and `tree_depth`; `RO("emp-ot:f2kvole:lpn-seed", sid)` and `RO("emp-ot:fpvole:lpn-seed", sid)` for sVOLE, and `RO("emp-ot:fpvole:pre-lpn-seed", sid)` for `FpVOLE`'s pre-stage | [`ferret.cpp`](../emp-ot/ot_extension/ferret/ferret.cpp), [`svole.h`](../emp-ot/svole/svole.h), [`fp_vole.h`](../emp-ot/svole/fp_vole.h) |
+| The matrix seed: `RO("emp-ot:ferret:lpn-seed", sid)`, or with seeded choices `RO("emp-ot:ferret:lpn-matrix-seed", root)` absorbing `t`, `logk` and `tree_depth`; `RO("emp-ot:f2kvole:lpn-seed", sid)` and `RO("emp-ot:fpvole:lpn-seed", sid)` for sVOLE, and `RO("emp-ot:fpvole:pre-lpn-seed", sid)` for `FpVOLE`'s pre-stage | [`ferret.cpp`](../emp-ot/ot_extension/ferret/ferret.cpp), [`svole.h`](../emp-ot/svole/svole.h), [`f2k_vole.h`](../emp-ot/svole/f2k_vole.h), [`fp_vole.h`](../emp-ot/svole/fp_vole.h) |
 | The noise: tree `i` owns block `i`, and its one nonzero entry sits at the bit-reversed cGGM puncture point, the complement of the receiver's base-COT choice bits for that tree | [`emp-ot/common/mp_gadget.h`](../emp-ot/common/mp_gadget.h) |
 | The round loop and the slot layout of `M` | [`ferret.cpp`](../emp-ot/ot_extension/ferret/ferret.cpp), [`svole.h`](../emp-ot/svole/svole.h) |
 | Choosing a set: the `param` constructor argument, `ferret_b12` by default | [`ferret.h`](../emp-ot/ot_extension/ferret/ferret.h), [`silent_ferret.h`](../emp-ot/ot_extension/ferret/silent_ferret.h), [`svole.h`](../emp-ot/svole/svole.h) |
@@ -127,19 +133,26 @@ from it:
 | `softspoken_ferret_bootstrap_chunk_blocks` | 682 blocks, 87,296 OTs | `ferret_b9` bootstraps in one chunk and `ferret_b10` in two. |
 | The `ferret_b9` round | 1,141,248 COTs, `N` = 1,228,800 | One round covers `M` of every larger set, and `FpVOLE`'s `t + k + 1` must fit in `N`. |
 
-The sVOLE generators use the same sets with their own carried values:
-`M_sVOLE = t + k + 1`. Both draw their cGGM base COTs from an inner `Ferret` at the
-default set. `FpVOLE` always runs a `ferret_b9` pre-stage. `F2kVOLE` nests through
-`ferret_b9` for `ferret_b11`–`ferret_b13` and Galois-packs directly for the others.
+The sVOLE generators (`F2kVOLE` and `FpVOLE`) use the same sets with their own
+carried values: `M_sVOLE = t + k + 1`.
+
+- Both draw their cGGM base COTs from an inner `Ferret` at the default set.
+- `FpVOLE` always runs a `ferret_b9` pre-stage.
+- `F2kVOLE` nests through `ferret_b9` for `ferret_b11`–`ferret_b13` and Galois-packs
+  directly for the others.
 
 ### Choosing your own parameters
 
-`PrimalLPNParameter(t, logk, tree_depth)` accepts any shape with `logk, tree_depth ≤ 30` and
-`0 < refill_trees < t`; the constructor checks arithmetic consistency, not security. The sets
-are SECURITY-class for the auto-tuner ([`performance-tuning.md`](performance-tuning.md)), and
-both parties must use the same set. To evaluate a set, feed `N = t·2^tree_depth`,
-`k = 2^logk` and `t` to the estimator in `regular` mode and to
-`python3 tools/lpn_security.py N k t` (§6).
+`PrimalLPNParameter(t, logk, tree_depth)` accepts any shape with `logk ≤ 30`,
+`2 ≤ tree_depth ≤ 30` and `0 < refill_trees < t`. The constructor checks arithmetic
+consistency, not security. The sets are SECURITY-class for the auto-tuner
+([`performance-tuning.md`](performance-tuning.md)), and both parties must use the same set.
+
+To evaluate a set, feed `N = t·2^tree_depth`, `k = 2^logk` and `t` to both tools (§6):
+
+- the estimator, in `regular` mode;
+- `python3 tools/lpn_security.py N k t`.
+
 Evaluate the exact `t` rather than interpolating, because costs step when the solving degree
 changes (Step 3 of §3).
 
@@ -157,8 +170,7 @@ A custom set cannot change the stages underneath it:
 
 Every set keeps every counted attack at **141 bits or more, in both F₂ and the large
 field**: 128 bits plus a 10% margin. One set serves both fields. The margin is there
-because published costs for regular LPN keep falling; the CHANGELOG records what
-that did to the sets of earlier releases.
+because published costs for regular LPN keep falling.
 
 ### The papers used
 
@@ -207,13 +219,17 @@ positions among any `k` samples:
 | 7 | 128 | 2,400 / 2,800 / 3,800 / 4,200 / 4,500 | 7.1 / 5.6 / 3.9 / 3.4 / 3.0% | 2.42 / 1.32 / 0.716 / 0.388 / 0.209 |
 | 8 | 256 | not evaluated / 10,000 or more on the others | under 5% | about 1.8× the row above |
 
-One level deeper reaches the floor only at a small `t`. Above the `t` in the table, BJMM over F₂ is
-below the floor on the 1–8 MiB tables, at about 129 / 133 / 137 / 140 bits by `t = 800`, and the hybrid
-attack falls further from about `t = 1,250`. At the `t` that holds the floor, refill takes 16–35% of every
-round: 15–42% more work per COT in exchange for 21–37% less traffic. One level shallower clears the
-floor with room at about 1.8× the traffic. The family keeps `logk − tree_depth = 7` on every table. The
-rows for 6 and 8 come from the F₂ estimator and sparse WXL; the large-field routines were not run on all
-of those shapes.
+The family keeps `logk − tree_depth = 7` on every table. The floor is the 141-bit target. The two
+neighbours:
+
+- **One level deeper (6)** reaches the floor only at a small `t`. Above the `t` in the table, BJMM over
+  F₂ is below the floor on the 1–8 MiB tables, at about 129 / 133 / 137 / 140 bits by `t = 800`, and the
+  hybrid attack falls further from about `t = 1,250`. At the `t` that holds the floor, refill takes
+  16–35% of every round: 15–42% more work per COT in exchange for 21–37% less traffic.
+- **One level shallower (8)** clears the floor with room, at about 1.8× the traffic.
+
+The rows for 6 and 8 come from the F₂ estimator and sparse WXL; the large-field routines were not run
+on all of those shapes.
 
 ### Step 3: `t`
 
@@ -231,18 +247,22 @@ monomial, which lowers the degree at which the algebraic system can be solved.
 | `ferret_b13` | 4,500 | 3 | (22, 3,183) | 18.0 | 0.0% | 121 | 123.3 | **141.4** | 139.4 |
 
 The last two columns are the costs at `t` and at `t + 100`, so `t` is the last multiple of
-100 above the floor. In every set the binding attack is WXL over sparse rows over F₂,
-described below. Its cost splits into the guess, `u` noise-free positions per block and one
-more on `f` blocks, and the linear algebra at degree `d`.
+100 above the floor. In every set the binding attack, the one with the lowest cost, is WXL
+over sparse rows over F₂, described below. Its cost has two parts:
+
+- the guess: `u` noise-free positions per block and one more on `f` blocks;
+- the linear algebra at degree `d`.
 
 The degree thresholds explain where `t` lands at `logk − tree_depth = 7`. Without guessing,
 degree 4 is reachable from `t` of about 2,800–3,000 and degree 3 from about 4,800–5,400,
 depending on the table. With 121-term rows the linear algebra alone costs 127.3 / 135.3 /
 143.3 / 151.3 / 159.3 bits at degree 4 and 99.3 / 105.3 / 111.3 / 117.3 / 123.3 at degree 3
-across the five tables. On the 1 and 2 MiB tables degree 4 is below the floor on its own, so
-`t` stays low enough that reaching degree 4 takes guessing. On the 4–16 MiB tables degree 4
-clears the floor, so `t` goes past that point and stops where degree 3 with guessing reaches
-141 bits.
+across the five tables.
+
+- On the 1 and 2 MiB tables degree 4 is below the floor on its own, so `t` stays low enough
+  that reaching degree 4 takes guessing.
+- On the 4–16 MiB tables degree 4 clears the floor, so `t` goes past that point and stops
+  where degree 3 with guessing reaches 141 bits.
 
 Evaluate the exact `t` of a custom set rather than interpolating, because costs step when the
 solving degree changes. AGB 2.0 over F₂ falls by 20–26 bits when its witness degree drops from
@@ -292,11 +312,16 @@ non-positive coefficient of
 ```
 
 which at `u = f = g = 0` is the series of Briaud–Øygarden's Modeling 2 times the `1 / (1 − z)` of
-the affine Macaulay matrix. This series and the paper's large-field series matched the coranks of
-small Macaulay matrices at degrees 2, 3 and 4, with 10-local matrices and on the guessing path, with
-the deviations listed under *WXL over sparse rows* below. Three implementations of the F₂ costs,
-written separately by AI models, agree to 0.1 bit. At the paper's listed parameters, the large-field
-costs reproduce ten rows of its Table 2 and seven of its Tables 3 and 4 to within rounding.
+the affine Macaulay matrix.
+
+Three checks support this evaluation:
+
+- This series and the paper's large-field series matched the coranks of small Macaulay matrices at
+  degrees 2, 3 and 4, with 10-local matrices and on the guessing path, with the deviations listed
+  under *WXL over sparse rows* below.
+- Three implementations of the F₂ costs, written separately by AI models, agree to 0.1 bit.
+- At the paper's listed parameters, the large-field costs reproduce ten rows of its Table 2 and
+  seven of its Tables 3 and 4 to within rounding.
 
 ### WXL over sparse rows
 
@@ -347,11 +372,12 @@ N = Σ_{i ≤ d} C(k, i) over F₂, C(k + d, d) over a large field
 ```
 
 On the shipped sets this is 21–31 bits below dense WXL in the same field. It applies to any
-10-local matrix of this form, and a larger `d` is not a useful fix: doubling `d` to 20 adds only
-about 2 bits at twice the kernel cost, so the sets lower `t` instead. Every column of `A` has even
-weight over F₂, so `x` and `x ⊕ 1^k` give the same samples. The attack first fixes one coordinate of
-`x`, because the kernel at the solving degree is otherwise large; this changes the cost by under 0.01
-bits.
+10-local matrix of this form. A larger column weight `d` is not a useful fix: doubling `d` to 20
+adds only about 2 bits at twice the kernel cost, so the sets limit `t` instead.
+
+Every column of `A` has even weight over F₂, so `x` and `x ⊕ 1^k` give the same samples. The
+attack first fixes one coordinate of `x`, because the kernel at the solving degree is otherwise
+large. This changes the cost by under 0.01 bits.
 
 **What was checked.** These are exact ranks of Macaulay matrices in the `x` basis, with one variable
 fixed and 10-local matrices. Two separately written programs ran them, each written by an AI model; no
@@ -426,10 +452,9 @@ Wiedemann over rows of at most 10 terms, divided by it. The cost is the same in 
 | `ferret_b13` | 0.564 | 104.2 | 147.5 |
 
 Restricted ISD sets no `t`: it stays 3.2–7.0 bits above each set's lowest cost (§2), which
-is sparse WXL over F₂, although on `ferret_b9` it is the cheaper of the two over the large
-field. It is this
-project's analysis and is not peer-reviewed, and a better subset search than greedy peeling
-would lower it.
+is sparse WXL over F₂. On `ferret_b9` it is the cheaper of the two over the large field.
+It is this project's analysis and is not peer-reviewed, and a better subset search than
+greedy peeling would lower it.
 
 ### Papers not used for selection
 
@@ -478,18 +503,25 @@ These were read and do not set any parameter here.
 
 In malicious mode the `F2kVOLE`/`FpVOLE` receiver answers the round-final
 chi-fold check with `x* = Σ_i β_i·χ_{α_i} + x₀` in the clear (`mp_gadget.h`,
-typed check). The mask `x₀` is carry slot `t`, and nothing else reads it: of the
+typed check).
+
+**The mask.** `x₀` is carry slot `t`, and nothing else reads it. Of the
 `t + k + 1` carried slots, `0` to `t − 1` seed the trees and `t + 1` to `t + k` are
-the round's LPN secret (`svole.h`). `x*` is therefore one-time padded. The two
-parties' check values are then compared by an equality test in which the Δ-holder
-commits to its value under a fresh salt, the receiver reveals its own, and the
-Δ-holder opens only if they match. A receiver that deviates holds only the
-commitment, nothing it can test candidate Δs against offline. A Δ-holder that
-deviates is bound before it sees the receiver's value; that value tells it more than
-whether the check passed, but only in a round that aborts, whose outputs are
-provisional and discarded. A round that completes reveals only that the check
-passed, the selective-failure query of §1. `Ferret` masks its check with the 128
-dedicated check COTs.
+the round's LPN secret (`svole.h`). `x*` is therefore one-time padded.
+
+**The equality test.** The two parties' check values are then compared in three
+steps: the Δ-holder commits to its value under a fresh salt, the receiver reveals
+its own, and the Δ-holder opens only if they match.
+
+- A receiver that deviates holds only the commitment, nothing it can test
+  candidate Δs against offline.
+- A Δ-holder that deviates is bound before it sees the receiver's value. That value
+  tells it more than whether the check passed, but only in a round that aborts,
+  whose outputs are provisional and discarded.
+- A round that completes reveals only that the check passed, the selective-failure
+  query of §1.
+
+`Ferret` masks its check with the 128 dedicated check COTs.
 
 ## 6. Reproducing the estimates
 
@@ -546,10 +578,10 @@ The other routines finish within minutes.
 ### Furue–Aikawa, sparse WXL and restricted ISD
 
 [`tools/lpn_security.py`](../tools/lpn_security.py) computes the Furue–Aikawa XFL and WXL
-costs, sparse WXL and restricted ISD, over F₂ and over a large field, with the searches behind §3. It needs
-only the Python standard library. With no arguments it reads the sets from
-[`emp-ot/tuning.h`](../emp-ot/tuning.h) and prints the XFL, WXL, sparse WXL and restricted ISD
-columns of §3, about four minutes on one laptop core:
+costs, sparse WXL and restricted ISD, over F₂ and over a large field, with the searches
+behind §3. It needs only the Python standard library. With no arguments it reads the sets
+from [`emp-ot/tuning.h`](../emp-ot/tuning.h) and prints the XFL, WXL, sparse WXL and
+restricted ISD columns of §3, about four minutes on one laptop core:
 
 ```bash
 python3 tools/lpn_security.py                         # the shipped sets
@@ -558,5 +590,5 @@ python3 tools/lpn_security.py 17203200 524288 4200 --d 0   # dense code: XFL and
 ```
 
 `N` must be a multiple of `t`; the block size is `N / t`. `--d` sets the column weight of
-the code that sparse WXL and restricted ISD assume, 10 by default as in emp-ot's matrix. The script does not
-include the estimator's routines, which have to be run as above.
+the code that sparse WXL and restricted ISD assume, 10 by default as in emp-ot's matrix.
+The script does not include the estimator's routines, which have to be run as above.
