@@ -60,8 +60,8 @@ find_package(emp-tool 1.0 REQUIRED)
 # ---------------------------------------------------------------------
 # Library target
 # ---------------------------------------------------------------------
-# The IKNP, SoftSpoken, Ferret, SilentFerret and BMM bodies live in .cpp;
-# the rest of the headers are consumed inline.
+# The IKNP, SoftSpoken, Ferret, SilentFerret, BMM and AESOPOT bodies live in
+# .cpp; the rest of the headers are consumed inline.
 #
 # BMM's ML-KEM is the vendored mlkem-native (third_party/mlkem-native,
 # unmodified; see its VENDOR.md), at all three parameter sets as one
@@ -71,9 +71,10 @@ find_package(emp-tool 1.0 REQUIRED)
 # levels. All of them read emp-ot/base_ot/mlkem/mlkem_config.h through
 # MLK_CONFIG_FILE. The backend is chosen at compile time: AVX2 when the
 # build targets it (emp-tool's native build), AArch64 on arm64, the C code
-# otherwise.
+# otherwise. AESOPOT4's K-PKE runs on the same build: each level file also
+# compiles emp-ot/base_ot/mlkem/aesop_ot_kpke.h at its level.
 option(EMP_OT_MLKEM_PORTABLE
-    "Build BMM's ML-KEM on mlkem-native's C code only (for comparing backends)" OFF)
+    "Build BMM's ML-KEM and AESOPOT4's K-PKE on mlkem-native's C code only (for comparing backends)" OFF)
 set(EMP_OT_MLKEM_C_SOURCES
     emp-ot/base_ot/mlkem/mlkem512.c
     emp-ot/base_ot/mlkem/mlkem768.c
@@ -124,6 +125,8 @@ add_library(emp-ot STATIC
     emp-ot/ot_extension/softspoken/softspoken.cpp
     emp-ot/base_ot/mlkem/bmm.cpp
     ${EMP_OT_MLKEM_SOURCES}
+    emp-ot/base_ot/aesop_ot/aesop_ot4.cpp
+    emp-ot/base_ot/aesop_ot/aesop_ot.cpp
     emp-ot/base_ot/frodo/bmm_frodo.cpp
     ${EMP_OT_FRODO_SOURCES})
 add_library(emp-ot::emp-ot ALIAS emp-ot)

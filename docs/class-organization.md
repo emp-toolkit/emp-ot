@@ -26,7 +26,9 @@ emp-ot/
 │   ├── bmm.h                    BMM_T<512|768|1024> (Badrinarayanan-Masny-Mukherjee; PQ, custom over ML-KEM internals)
 │   ├── mlkem/                   BMM's body + its ML-KEM calls into third_party/mlkem-native, one file per level
 │   ├── bmm_frodo.h              BMMFrodo_T<640|976|1344> (the same OT over FrodoPKE; PQ, unstructured LWE)
-│   └── frodo/                   BMMFrodo's body + its FrodoPKE calls into third_party/frodokem, one file per level
+│   ├── frodo/                   BMMFrodo's body + its FrodoPKE calls into third_party/frodokem, one file per level
+│   └── aesop_ot/                AESOPOT4_T<512|768|1024> (two-message 1-out-of-4 OT over K-PKE; PQ) and
+│                                AESOPOT_T, binary OTs in pairs over it; its K-PKE is in mlkem/
 │
 ├── ot_extension/          RandomCOT extensions
 │   ├── ot_extension.h           OTExtension base

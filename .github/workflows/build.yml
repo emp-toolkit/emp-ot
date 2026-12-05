@@ -93,6 +93,53 @@ jobs:
       - name: Test
         run: ctest --test-dir build --output-on-failure
 
+  # The other legs build emp-tool without native code, so on x86 mlkem-native
+  # runs its C code. Here emp-tool targets the runner's CPU (AVX2), so BMM's and
+  # AESOPOT's ML-KEM code runs on mlkem-native's AVX2 backend, whose NTT-domain
+  # coefficient order differs from the C code's. Deterministic mode, so the
+  # trace_hash_baseline gate checks that backend's wire bytes too.
+  native-x86:
+    name: Native x86 (Ubuntu, deterministic mode, Release)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Read emp-tool ref
+        id: dep
+        run: echo "ref=$(cat .github/workflows/emp-tool.dep)" >> "$GITHUB_OUTPUT"
+
+      - name: Build and install emp-tool sibling (native, deterministic mode)
+        run: |
+          git clone --depth 1 --branch "${{ steps.dep.outputs.ref }}" \
+            https://github.com/emp-toolkit/emp-tool.git "$RUNNER_TEMP/emp-tool"
+          cmake -S "$RUNNER_TEMP/emp-tool" -B "$RUNNER_TEMP/emp-tool/build" \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/emp-tool-install" \
+            -DEMP_TOOL_NATIVE_ARCH=ON \
+            -DEMP_TOOL_BUILD_TESTS=OFF \
+            -DEMP_DETERMINISTIC_MODE=ON
+          cmake --build "$RUNNER_TEMP/emp-tool/build" --parallel 4
+          cmake --install "$RUNNER_TEMP/emp-tool/build"
+
+      - name: Configure
+        run: >
+          cmake -B build
+          -DCMAKE_BUILD_TYPE=Release
+          -DEMP_OT_AUTO_TUNE=OFF
+          -DCMAKE_PREFIX_PATH=${{ runner.temp }}/emp-tool-install
+
+      - name: Build
+        # A bare -j runs make with no limit: every translation unit compiles
+        # at once and the GCC jobs run the runner out of memory.
+        run: cmake --build build --parallel 4
+
+      - name: Check that the library holds mlkem-native's AVX2 backend
+        run: nm build/libemp-ot.a | grep -q ntt_avx2
+
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+
   # AddressSanitizer + UndefinedBehaviorSanitizer. One Ubuntu leg (LSan is
   # Linux-only); RelWithDebInfo for line numbers without Debug's slowdown.
   # The emp-tool dep is rebuilt with the same flags so coverage extends into

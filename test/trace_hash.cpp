@@ -124,6 +124,26 @@ static void run_base_ot(NetIO* io, int party, int64_t length) {
     run_chosen(ot, party, length);
 }
 
+// AESOPOT runs OTs 2p and 2p+1 as one 1-out-of-4 OT. Here choice bit 2p is
+// bit 1 of p and choice bit 2p+1 is bit 0, so OT4 p's choice is p mod 4 and the
+// row covers all four branches (run_chosen's alternating bits would give every
+// OT4 the same choice).
+template <typename BaseOT>
+static void run_paired_base_ot(NetIO* io, int party, int64_t length) {
+    BaseOT ot(io);
+    ot.set_sid(kTraceSid);
+    if (party == ALICE) {
+        run_chosen(ot, party, length);
+    } else {
+        std::vector<block> out(length);
+        std::vector<unsigned char> ch_buf(length);
+        for (int64_t i = 0; i < length; ++i)
+            ch_buf[i] = (i & 1) ? ((i >> 1) & 1) : ((i >> 2) & 1);
+        ot.recv(out.data(), reinterpret_cast<const bool*>(ch_buf.data()),
+                length);
+    }
+}
+
 // Chosen messages over an OT extension's COT::send / recv: the sender's pads
 // hash each COT string q and q ^ Delta with MITCCRH.
 template <typename Make>
@@ -222,6 +242,9 @@ int main(int argc, char** argv) {
     measure(party, anchor.get(), "BMMFrodo640",  base_sf, [&](NetIO* io){ run_base_ot<BMMFrodo640> (io, party, base_len); });
     measure(party, anchor.get(), "BMMFrodo976",  base_sf, [&](NetIO* io){ run_base_ot<BMMFrodo976> (io, party, base_len); });
     measure(party, anchor.get(), "BMMFrodo1344", base_sf, [&](NetIO* io){ run_base_ot<BMMFrodo1344>(io, party, base_len); });
+    measure(party, anchor.get(), "AESOPOT",      base_sf, [&](NetIO* io){ run_paired_base_ot<AESOPOT>     (io, party, base_len); });
+    measure(party, anchor.get(), "AESOPOT768",   base_sf, [&](NetIO* io){ run_paired_base_ot<AESOPOT768>  (io, party, base_len); });
+    measure(party, anchor.get(), "AESOPOT1024",  base_sf, [&](NetIO* io){ run_paired_base_ot<AESOPOT1024> (io, party, base_len); });
 
     for (bool mali : {false, true}) {
         const string mode = mali ? "mali" : "semi";

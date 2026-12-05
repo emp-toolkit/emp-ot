@@ -1,8 +1,8 @@
 // Base-OT correctness test. Sweeps the base-OT protocols CO / PVW / CSW /
-// BMM / BMMFrodo and, for each, runs the protocol and asserts the receiver's
-// outputs via check_ot (which calls expecting() on mismatch). Correctness-only;
-// throughput lives in bench/bench_base_ot.cpp. Two-party via the `run` script
-// (loopback 127.0.0.1).
+// BMM / BMMFrodo / AESOPOT and, for each, runs the protocol and asserts the
+// receiver's outputs via check_ot (which calls expecting() on mismatch).
+// Correctness-only; throughput lives in bench/bench_base_ot.cpp. Two-party via
+// the `run` script (loopback 127.0.0.1).
 #include "test/test.h"
 #include <cstring>
 #include <vector>
@@ -152,6 +152,25 @@ int main(int argc, char **argv) {
 		BMMFrodo1344 bmm(io.get());
 		bmm.set_sid(sid);
 		run_one("BMMFrodo1344", &bmm, io.get(), party, length);
+	}
+	{
+		// One call per AESOPOT object.
+		block sid = makeBlock(0xCAFEBABE12345678ULL, 0x0BADC0DE0DEFACE6ULL);
+		AESOPOT ot(io.get());
+		ot.set_sid(sid);
+		run_one("AESOPOT", &ot, io.get(), party, length);
+	}
+	{
+		block sid = makeBlock(0xCAFEBABE12345678ULL, 0x0BADC0DE0DEFACE7ULL);
+		AESOPOT768 ot(io.get());
+		ot.set_sid(sid);
+		run_one("AESOPOT768", &ot, io.get(), party, length);
+	}
+	{
+		block sid = makeBlock(0xCAFEBABE12345678ULL, 0x0BADC0DE0DEFACE8ULL);
+		AESOPOT1024 ot(io.get());
+		ot.set_sid(sid);
+		run_one("AESOPOT1024", &ot, io.get(), party, length);
 	}
 	// BMMFrodo runs its OTs in chunks of 128: lengths around one chunk, a
 	// one-OT trailing chunk at every level, and three chunks, the last one

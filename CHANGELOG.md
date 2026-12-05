@@ -167,6 +167,22 @@ metadata is numeric (see the README's version guidance).
   replies to a chunk once it has read all of the chunk's first messages, so
   the two directions never carry data at once. `test/trace_hash.baseline`
   gains the three rows; the other rows are unchanged.
+- `AESOPOT`: a post-quantum base OT of one round trip for an extension's
+  bootstrap. `AESOPOT4_T<Level>` (`AESOPOT4`, `AESOPOT4_768`,
+  `AESOPOT4_1024`) is a two-message 1-out-of-4 OT over K-PKE with a supplied
+  matrix seed and ciphertexts compressed to (d_u, d_v) = (9, 3), at ML-KEM's
+  three parameter sets. `AESOPOT_T<Level>` (`AESOPOT`, `AESOPOT768`,
+  `AESOPOT1024`, and the matching `BaseOtKind`s) runs binary OTs 2p and 2p+1
+  as one of them, so a call of n OTs is ⌈n/2⌉ of them, and reports
+  `is_malicious_secure()`: a malicious sender can make a pair's two outputs
+  depend on both choice bits (README, Security). The K-PKE runs in the vendored
+  mlkem-native's level files, with no second copy of it. Per 1-out-of-4 OT the
+  receiver sends 800, 1,184 or 1,568 bytes and the sender 2,688, 3,840 or
+  4,992, so a bootstrap at ML-KEM-512 is one round trip of 51,200 and 172,032
+  bytes. `test_aesop_ot_kpke`, `test_aesop_ot4` and `test_aesop_ot` check it,
+  against independent Python references in `test/aesop_ot/` among others, and
+  `test/trace_hash.baseline` gains its three rows; the other rows are
+  unchanged.
 - `SilentFerret`'s lower-level consume path, for a caller that applies the LPN
   step itself, for instance to several streams that share one public matrix:
   `produce_range_leaves(out, tree_begin, n_trees)` gives a range of the current

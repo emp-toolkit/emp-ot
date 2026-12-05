@@ -62,8 +62,13 @@
 //       not the real leaf) from t̂ and the digest, verifying the
 //       commitment without learning leaves[α_i]. Bounds the per-sub-
 //       VOLE selective-abort leakage to affinesub(F_2^k) (Roy Prop.
-//       pprfcheckattack). Details inline below at pprf_check_send /
-//       pprf_check_recv.
+//       pprfcheckattack). Over AESOPOT, which runs base OTs 2p and 2p+1
+//       as one 1-out-of-4 OT, each two adjacent levels of a tree come
+//       from one table that a malicious PPRF-sender need not build from
+//       two binary tables. The check then accepts exactly the choices of
+//       the pair whose entry agrees with the committed tree, which can be
+//       any subset of the four (all but one, say), not only an affine
+//       one. Details inline below at pprf_check_send / pprf_check_recv.
 //
 //   (2) Subspace VOLE check (Roy '22 Fig. 9), once per begin/next…/end
 //       session; PlaneCheck in plane_check.h, shared with IKNP. Each
@@ -136,7 +141,8 @@ void SoftSpoken<k, kChunkBlocks>::bootstrap_send_() {
     // index == field element and the butterfly needs no reordering), so
     // we drive the tree with path = bit_reverse(α_i). The base-OT choice
     // for level j (instance j-1, MSB-first) is then 1 − (path bit at
-    // level j) = !bit_{j-1}(α_i).
+    // level j) = !bit_{j-1}(α_i). AESOPOT relies on this layout: with k
+    // even, base OTs 2p and 2p+1 are two adjacent levels of one tree.
     const int total = n * k;     // == 128
     // unsigned char (not bool) so .data() is contiguous one-byte-each
     // storage; the OT::recv signature still expects bool* so we
