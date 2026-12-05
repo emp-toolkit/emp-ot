@@ -163,6 +163,42 @@ void emp_mlkem_shake256(uint8_t *out, size_t outlen, const uint8_t *in,
 {
   mlk_shake256(out, outlen, in, inlen);
 }
+
+void emp_mlkem_shake256x4(uint8_t *out0, uint8_t *out1, uint8_t *out2,
+                          uint8_t *out3, size_t outlen, const uint8_t *in0,
+                          const uint8_t *in1, const uint8_t *in2,
+                          const uint8_t *in3, size_t inlen)
+{
+  mlk_shake256x4(out0, out1, out2, out3, outlen, in0, in1, in2, in3, inlen);
+}
+
+void emp_mlkem_sha3_256(uint8_t out[32], const uint8_t *in, size_t inlen)
+{
+  mlk_sha3_256(out, in, inlen);
+}
+
+/* mlkem-native has no 4-way SHA3-256: its 4-way absorb (fips202x4.c) with
+ * SHA3's padding, then one squeezed block. */
+void emp_mlkem_sha3_256x4(uint8_t out0[32], uint8_t out1[32],
+                          uint8_t out2[32], uint8_t out3[32],
+                          const uint8_t *in0, const uint8_t *in1,
+                          const uint8_t *in2, const uint8_t *in3,
+                          size_t inlen)
+{
+  MLK_ALIGN uint64_t s[MLK_KECCAK_LANES * MLK_KECCAK_WAY];
+  MLK_ALIGN uint8_t block[4][SHA3_256_RATE];
+  mlk_memset(s, 0, sizeof(s));
+  mlk_keccak_absorb_once_x4(s, SHA3_256_RATE, in0, in1, in2, in3, inlen,
+                            0x06);
+  mlk_keccak_squeezeblocks_x4(block[0], block[1], block[2], block[3], 1, s,
+                              SHA3_256_RATE);
+  mlk_memcpy(out0, block[0], 32);
+  mlk_memcpy(out1, block[1], 32);
+  mlk_memcpy(out2, block[2], 32);
+  mlk_memcpy(out3, block[3], 32);
+  mlk_zeroize(s, sizeof(s));
+  mlk_zeroize(block, sizeof(block));
+}
 #endif
 
 void EMP_MLKEM_FN(bmm_receiver_key)(uint8_t *r, uint8_t *sk,

@@ -1,6 +1,6 @@
 // Base-OT throughput bench. Sweeps the base-OT protocols CO / PVW / CSW /
-// BMM / BMMFrodo and, for each, reports one line: "<name>: <time> us  from
-// sender=<B>  from receiver=<B>". Both numbers are sent data — bytes that
+// BMM / BMMFrodo / AESOPOT and, for each, reports one line: "<name>: <time> us
+// from sender=<B>  from receiver=<B>". Both numbers are sent data — bytes that
 // travelled over the wire — labelled by which role emitted them. Both parties
 // print the same numbers (each resolves "its sent / its recv" against its
 // role). Timing-only; correctness lives in test/test_base_ot.cpp. Two-party
@@ -87,6 +87,25 @@ int main(int argc, char **argv) {
 		BMMFrodo1344 bmm(io.get());
 		bmm.set_sid(sid);
 		run_one("BMMFrodo1344", &bmm, io.get(), party, length);
+	}
+	{
+		// One call per AESOPOT object.
+		block sid = makeBlock(0xCAFEBABE12345678ULL, 0x0BADC0DE0DEFACE6ULL);
+		AESOPOT ot(io.get());
+		ot.set_sid(sid);
+		run_one("AESOPOT", &ot, io.get(), party, length);
+	}
+	{
+		block sid = makeBlock(0xCAFEBABE12345678ULL, 0x0BADC0DE0DEFACE7ULL);
+		AESOPOT768 ot(io.get());
+		ot.set_sid(sid);
+		run_one("AESOPOT768", &ot, io.get(), party, length);
+	}
+	{
+		block sid = makeBlock(0xCAFEBABE12345678ULL, 0x0BADC0DE0DEFACE8ULL);
+		AESOPOT1024 ot(io.get());
+		ot.set_sid(sid);
+		run_one("AESOPOT1024", &ot, io.get(), party, length);
 	}
 
 	return 0;

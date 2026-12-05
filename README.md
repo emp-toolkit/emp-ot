@@ -21,7 +21,8 @@
 >   scope and limitations).
 
 State-of-the-art OT implementations on top of [emp-tool](https://github.com/emp-toolkit/emp-tool):
-four ordinary base OTs (`CO`, `PVW`, `CSW`, `BMM`), IKNP and
+four ordinary base OTs (`CO`, `PVW`, `CSW`, `BMM`), `AESOPOT`, a
+post-quantum base OT of one round trip for bootstrapping the extensions, IKNP and
 SoftSpoken OT extensions (semi-honest + malicious), the Ferret and
 SilentFerret silent COT extensions, and the `F2kVOLE` / `FpVOLE`
 subfield-VOLE generators built on top of Ferret. The chosen-input
@@ -44,7 +45,7 @@ defaults to SHA-256.
 
 emp-ot builds a small static library (`emp-ot::emp-ot`) that compiles
 the IKNP, SoftSpoken, Ferret, and SilentFerret bodies plus the
-`BMM` lattice base-OT bodies (on the vendored
+`BMM` and `AESOPOT` lattice base-OT bodies (on the vendored
 [mlkem-native](third_party/mlkem-native/VENDOR.md) and
 [FrodoKEM](third_party/frodokem/VENDOR.md));
 the header-only base OTs (`CO`, `PVW`, `CSW`) and the sVOLE layer are
@@ -158,6 +159,9 @@ send/recv bytes are deterministic).
 | `BMMFrodo640`  |  66 ms | 2,488,320 | 1,239,040 | malicious-secure, post-quantum (over FrodoPKE-640) |
 | `BMMFrodo976`  | 116 ms | 4,030,464 | 2,009,088 | malicious-secure, post-quantum (over FrodoPKE-976) |
 | `BMMFrodo1344` | 194 ms | 5,537,792 | 2,762,752 | malicious-secure, post-quantum (over FrodoPKE-1344) |
+| `AESOPOT`      | 2.5 ms | 172,032 |  51,200 | malicious-secure, with OTs in pairs (see Security), post-quantum (ML-KEM-512's K-PKE) |
+| `AESOPOT768`   | 4.0 ms | 245,760 |  75,776 | malicious-secure, with OTs in pairs (see Security), post-quantum (ML-KEM-768's K-PKE) |
+| `AESOPOT1024`  | 5.7 ms | 319,488 | 100,352 | malicious-secure, with OTs in pairs (see Security), post-quantum (ML-KEM-1024's K-PKE) |
 
 The `CO`, `CSW` and `PVW` times are measured with OpenSSL 4.1.1 built with
 `enable-ec_nistp_64_gcc_128`, which has dedicated P-384 code. An older
@@ -282,7 +286,8 @@ full class layout.
 Concrete classes attach as follows:
 
 - **Base OTs** (`OT` only): `CO`, `PVW`, `CSW`, `BMM` (and `BMM768`,
-  `BMM1024`, `BMMFrodo640`, `BMMFrodo976`, `BMMFrodo1344`).
+  `BMM1024`, `BMMFrodo640`, `BMMFrodo976`, `BMMFrodo1344`), and
+  `AESOPOT` (and `AESOPOT768`, `AESOPOT1024`).
 - **OT extensions** (`OTExtension`, so all of the above): `IKNP`,
   `SoftSpoken<k>`, and `Ferret`.
 
@@ -318,6 +323,21 @@ and `BMMFrodo1344` (category 5). Its messages are about 12 times as large as
 over ML-KEM: 9,680 and 19,440 bytes per OT at category 1. The level sets the
 lattice parameters; at every level the coins come from a PRG with a 128-bit
 seed, and the OT messages are 128-bit.
+
+`AESOPOT` is a post-quantum base OT for an extension's bootstrap, with one
+round trip: the receiver sends one message and the sender answers it. It runs
+binary OTs 2p and 2p+1 as one 1-out-of-4 OT, `AESOPOT4`, over ML-KEM's K-PKE
+with a supplied matrix seed: `AESOPOT` (= `AESOPOT_T<512>`), `AESOPOT768` and
+`AESOPOT1024` at ML-KEM's three parameter sets, with 128-bit messages at every
+level. A call of n OTs runs ⌈n/2⌉ of them, an odd last OT paired with a
+padding OT, and each object takes one call. It reports
+`is_malicious_secure()`; a malicious sender can make a pair's two outputs
+depend on both choice bits (see Security).
+
+```cpp
+SoftSpoken<8> ote(party, io.get(), /*malicious=*/true,
+                  std::make_unique<AESOPOT>(io.get()));   // or make_base_ot(BaseOtKind::AESOPOT, ...)
+```
 
 ### OT extensions
 
@@ -622,6 +642,9 @@ The `IKNP chosen` rows run chosen-message OT through `COT::send` / `recv`,
 which every extension shares, so they cover its MITCCRH pads. The other
 extension rows run `rcot`, which does not hash with MITCCRH.
 
+The `AESOPOT` rows choose so that the 1-out-of-4 OT of OTs 2p and 2p+1 takes
+entry p mod 4: they cover all four of its branches.
+
 ```
 CO                     send=f93284d0ca2c4727 recv=c2ca81aa28808a2a
 CSW                    send=3a9faf14a98d9925 recv=961af240bbd3bd73
@@ -632,6 +655,9 @@ BMM1024                send=c9c54a8df0bac3d3 recv=a805fdf242443556
 BMMFrodo640            send=adfbab3965f02ed8 recv=78a210ef15cb81e2
 BMMFrodo976            send=ad1f1f8b452c3f85 recv=6e2d5ed8f0b2f091
 BMMFrodo1344           send=fcdfb4f1ac60a510 recv=fe37b19fff865880
+AESOPOT                send=dd1590c0413e4bc1 recv=74ec18e14034d6ce
+AESOPOT768             send=a36309c39deee25c recv=e8a7143a658d07cc
+AESOPOT1024            send=916f7a4eb9b8455d recv=dcd8b3a0f7f7e22d
 IKNP semi              send=287955448d755465 recv=cd04c7cd34a67cbf
 IKNP chosen semi       send=84966b1094a7e10a recv=cbb1d60ff71c018b
 SoftSpoken<2> semi     send=13ed15521151897e recv=7a79dccb6607f2bc
@@ -693,6 +719,22 @@ FpVOLE(b9) mali        send=71b4bfa92a34b911 recv=63f4d27ebbb8d646
   hardness of that construction, not an end-to-end PQ composition claim.
   `BMMFrodo` is the same construction on FrodoPKE, FrodoKEM's IND-CPA core
   (from the vendored FrodoKEM).
+- **`AESOPOT` is a custom two-message OT** on the same K-PKE core, with the
+  matrix seed supplied by a random oracle and ciphertexts compressed to
+  (d_u, d_v) = (9, 3) at every level; it rests on Module-LWE, with SHA3-256
+  and SHAKE256 as random oracles and Rijndael-256 as an ideal cipher. Its
+  binary OTs come in pairs, each one 1-out-of-4 OT, so a malicious sender can
+  make a pair's two outputs depend on both choice bits. As the bootstrap of
+  `SoftSpoken` or `Ferret`, a pair is two adjacent levels of one tree, and
+  SoftSpoken's tree check accounts for such a sender: a selective failure can
+  test any predicate of the pair's choice bits, not only an affine one. Under
+  `IKNP` a pair is two columns, and the selective abort of IKNP's check can
+  depend on two bits of Δ jointly. No published proof covers either
+  composition with emp-ot's extensions, and we know no attack on them. A decryption fails with probability 2^-53.7, 2^-59.6
+  and 2^-43.3 per bootstrap at the three levels; in malicious mode the
+  extension's tree check then aborts. The receiver's work and branches do not
+  depend on its choices; the addresses it stores accepted samples at still
+  follow their count.
 - No systematic constant-time guarantee: base-OT elliptic-curve ops call
   OpenSSL and the symmetric kernels are written for throughput;
   secret-dependent timing has not been audited across the tree.

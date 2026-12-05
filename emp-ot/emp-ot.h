@@ -7,6 +7,7 @@
 #include "emp-ot/base_ot/csw.h"
 #include "emp-ot/base_ot/bmm.h"
 #include "emp-ot/base_ot/bmm_frodo.h"
+#include "emp-ot/base_ot/aesop_ot/aesop_ot.h"
 #include "emp-ot/base_ot/base_ot_select.h"
 #include "emp-ot/ot_extension/iknp.h"
 

@@ -89,6 +89,35 @@ add_test_case(test_frodo_pke)
 add_test_case(test_contracts)
 set_tests_properties(test_contracts PROPERTIES TIMEOUT 10)
 
+# AESOPOT at ML-KEM-512, -768 and -1024: its K-PKE (Python-reference fixtures
+# and the ciphertext codec), AESOPOT4 (reference transcripts, round trips,
+# refusals) and AESOPOT as SoftSpoken<8>'s base OT. Single-process: the two
+# parties run on threads over in-memory channels, and each refusal in a forked
+# child.
+add_test_case(test_aesop_ot_kpke)
+add_test_case(test_aesop_ot4)
+add_test_case(test_aesop_ot)
+
+# The independent Python references behind test/aesop_ot/aesop_ot_fixtures.h
+# recompute their fixture JSON at every level, and the header must match that
+# JSON. (test/aesop_ot/kpke_failure.py, the decryption-failure estimator, needs
+# numpy and is run by hand.)
+find_package(Python3 3.9 COMPONENTS Interpreter QUIET)
+if(Python3_FOUND)
+    foreach(script ot4_kpke_reference ot4_reference make_fixtures_header)
+        set(_args)
+        if(script STREQUAL "make_fixtures_header")
+            set(_args --check)
+        endif()
+        add_test(NAME aesop_ot_${script}
+                 COMMAND ${Python3_EXECUTABLE}
+                         ${PROJECT_SOURCE_DIR}/test/aesop_ot/${script}.py ${_args}
+                 WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
+        set_tests_properties(aesop_ot_${script} PROPERTIES TIMEOUT 120
+                             ENVIRONMENT "PYTHONDONTWRITEBYTECODE=1")
+    endforeach()
+endif()
+
 # Per-primitive correctness drivers (assert via check_*/verify_rcot in test.h).
 add_test_case_with_run(test_base_ot)
 add_test_case_with_run(test_iknp)
