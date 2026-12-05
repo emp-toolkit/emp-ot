@@ -307,3 +307,26 @@ These measurements include no tuned-versus-default A/B, so they make no
 claim about the tuner's isolated contribution. Any such A/B must freeze
 one source revision and compare both builds in the same interleaved
 session.
+
+## Profiling the SoftSpoken pipeline (off by default)
+
+The SoftSpoken chunk pipeline has optional per-phase wall-clock timers
+(butterfly / io / derand / transpose / combine; per role — derand
+exists only on the OT-sender side, so the receiver line reports it as
+zero). They are **disabled by default** — a normal build compiles them
+to nothing and carries no timing code. To enable, build into a separate
+tree with the flag and run any SoftSpoken driver; a ns/OT breakdown
+prints to stderr at every session end:
+
+```bash
+cmake -S . -B build-phases -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_CXX_FLAGS=-DEMP_BENCH_PHASES
+cmake --build build-phases -j
+./run ./build-phases/bench_softspoken 24
+# stderr: [phases send] ots=...  butterfly=... io=... derand=... transpose=... combine=...  (ns/OT; sum=...)
+```
+
+The instrumented build is wire-identical to the default build (pinned
+by the trace-hash baseline, [wire-trace-hashes.md](wire-trace-hashes.md));
+only stderr output differs. See
+[`emp-ot/ot_extension/softspoken/ss_bench_phases.h`](../emp-ot/ot_extension/softspoken/ss_bench_phases.h).
