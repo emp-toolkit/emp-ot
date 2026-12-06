@@ -27,9 +27,9 @@ import ot4_kpke_reference as kpke
 
 Q = 3329
 PROFILES = {
-    512: b"aesop:ot4:two-message:byteencode12-offset:kpke-du9-dv3:sha3-256:shake256:rijndael256:v2",
-    768: b"aesop:ot4:two-message:byteencode12-offset:kpke768-du9-dv3:sha3-256:shake256:rijndael256:v2",
-    1024: b"aesop:ot4:two-message:byteencode12-offset:kpke1024-du9-dv3:sha3-256:shake256:rijndael256:v2",
+    512: b"aesop:ot4:two-message:byteencode12-offset:kpke-du9-dv3:sha3-256:shake256:rijndael256",
+    768: b"aesop:ot4:two-message:byteencode12-offset:kpke768-du9-dv3:sha3-256:shake256:rijndael256",
+    1024: b"aesop:ot4:two-message:byteencode12-offset:kpke1024-du9-dv3:sha3-256:shake256:rijndael256",
 }
 
 

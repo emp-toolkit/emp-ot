@@ -82,13 +82,12 @@ class AESOPOT4_T final {
   using Table = std::array<Message, 4>;
   using SessionId = std::array<std::uint8_t, 16>;
   // The profile v of the invocation tag D = (v, SID, m): this wire format, its
-  // hashes and its cipher, at this level. A protocol that differs on the wire
-  // gets a new profile.
+  // hashes and its cipher, at this level.
   static constexpr const char* profile =
-      Level == 512 ? "aesop:ot4:two-message:byteencode12-offset:kpke-du9-dv3:sha3-256:shake256:rijndael256:v2"
+      Level == 512 ? "aesop:ot4:two-message:byteencode12-offset:kpke-du9-dv3:sha3-256:shake256:rijndael256"
       : Level == 768
-          ? "aesop:ot4:two-message:byteencode12-offset:kpke768-du9-dv3:sha3-256:shake256:rijndael256:v2"
-          : "aesop:ot4:two-message:byteencode12-offset:kpke1024-du9-dv3:sha3-256:shake256:rijndael256:v2";
+          ? "aesop:ot4:two-message:byteencode12-offset:kpke768-du9-dv3:sha3-256:shake256:rijndael256"
+          : "aesop:ot4:two-message:byteencode12-offset:kpke1024-du9-dv3:sha3-256:shake256:rijndael256";
   static constexpr std::size_t rank = aesop_ot4_pke::Kpke<Level>::rank;  // K
   static constexpr std::size_t offset_bytes = 384 * rank, anchor_bytes = 32;
   static constexpr std::size_t ciphertext_bytes = 32 * (9 * rank + 3);

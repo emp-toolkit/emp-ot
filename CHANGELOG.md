@@ -207,6 +207,11 @@ metadata is numeric (see the README's version guidance).
   that hashes with SHA-256, the default `EMP_HASH_BACKEND`. The baseline
   holds SHA-256 digests, so a deterministic-mode Release tree on a BLAKE3
   emp-tool would fail it.
+- `AESOPOT`'s profiles, the `v` that J and Ĥ hash in every invocation tag
+  `D = (v, SID, m)`, drop their `:v2` tag: a domain separates one oracle from
+  another and needs no version. Every `AESOPOT` transcript changes: both
+  parties must upgrade together. The fixtures in `test/aesop_ot/` and the
+  three `AESOPOT` rows of `test/trace_hash.baseline` are regenerated.
 - `CO`, `CSW` and `PVW` run over P-384, the default curve of emp-tool's
   `ECGroup`, instead of P-256. A point is 97 bytes on the wire instead of 65.
   Their transcripts change, and so does every extension transcript that

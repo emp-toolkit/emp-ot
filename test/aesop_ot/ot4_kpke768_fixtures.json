@@ -37,7 +37,7 @@
   ],
   "scope": "Public test fixtures generated independently in Python; not official NIST vectors, ML-KEM, an OT transcript, or evidence of security/rare decryption-failure rate",
   "generator": "test/aesop_ot/ot4_kpke_reference.py",
-  "generator_sha256": "547a0ddd1ae908bafdbd9b78c3fc65ff570df1ec54ed52000cc596218f1ef20d",
+  "generator_sha256": "4795d8fbf4321ed76962898d416a6cb624fa0c300460dc0d53beb77f43f045d5",
   "self_checks": [
     "NTT against direct evaluation",
     "inverse NTT",

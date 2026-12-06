@@ -252,7 +252,7 @@ def schoolbook(left, right):
 
 
 def self_check():
-    dense = hashlib.shake_256(b"aesop:ot4-kpke:reference-self-check:v1").digest(2 * N)
+    dense = hashlib.shake_256(b"aesop:ot4-kpke:reference-self-check").digest(2 * N)
     polynomials = [[0] * N, [1] + [0] * (N - 1), [0] * (N - 1) + [1],
                    list(range(N)),
                    [int.from_bytes(dense[2 * i:2 * i + 2], "little") % Q

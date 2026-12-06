@@ -537,9 +537,9 @@ BMM1024                send=c9c54a8df0bac3d3 recv=a805fdf242443556
 BMMFrodo640            send=adfbab3965f02ed8 recv=78a210ef15cb81e2
 BMMFrodo976            send=ad1f1f8b452c3f85 recv=6e2d5ed8f0b2f091
 BMMFrodo1344           send=fcdfb4f1ac60a510 recv=fe37b19fff865880
-AESOPOT                send=dd1590c0413e4bc1 recv=74ec18e14034d6ce
-AESOPOT768             send=a36309c39deee25c recv=e8a7143a658d07cc
-AESOPOT1024            send=916f7a4eb9b8455d recv=dcd8b3a0f7f7e22d
+AESOPOT                send=4c09086162d30fdd recv=6db3ed3420d86662
+AESOPOT768             send=abd50c1b6aa651e7 recv=c8dfebe7fabd5b51
+AESOPOT1024            send=5fa1bdf5159928d8 recv=4687c895e8e53a9b
 IKNP semi              send=287955448d755465 recv=cd04c7cd34a67cbf
 IKNP chosen semi       send=84966b1094a7e10a recv=cbb1d60ff71c018b
 SoftSpoken<2> semi     send=13ed15521151897e recv=7a79dccb6607f2bc
