@@ -359,7 +359,8 @@ The aggregate-bandwidth figures below are m8a.8xlarge's.
   - SHA-256 runs 15–17.6 Gbps on these cores. On links faster than that
     (multi-lane aggregate, ENA Express) the transcript hash — not the wire —
     becomes the malicious-mode ceiling for the comm-heavy protocols.
-    emp-tool's `EMP_FS_HASH=blake3` build option swaps that hash for BLAKE3.
+    emp-tool's `EMP_HASH_BACKEND=blake3` build option swaps that hash, and
+    every other `emp::Hash` use, for BLAKE3.
 - **The CPU binds the rest** at these link rates: malicious `SoftSpoken<4>`,
   both `SoftSpoken<8>` modes, `Ferret`, and `SilentFerret`.
 

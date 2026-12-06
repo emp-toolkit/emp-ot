@@ -203,6 +203,10 @@ metadata is numeric (see the README's version guidance).
 
 ### Changed
 
+- The `trace_hash_baseline` gate is registered only against an emp-tool
+  that hashes with SHA-256, the default `EMP_HASH_BACKEND`. The baseline
+  holds SHA-256 digests, so a deterministic-mode Release tree on a BLAKE3
+  emp-tool would fail it.
 - `CO`, `CSW` and `PVW` run over P-384, the default curve of emp-tool's
   `ECGroup`, instead of P-256. A point is 97 bytes on the wire instead of 65.
   Their transcripts change, and so does every extension transcript that

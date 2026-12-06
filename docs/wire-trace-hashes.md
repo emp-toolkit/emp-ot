@@ -212,8 +212,10 @@ If you add a new protocol or want to test a new parameter combination:
 `test/trace_hash.baseline` holds the deterministic digest rows. The
 `trace_hash_baseline` ctest diffs `trace_hash`'s output against it. Only
 a Release tree configured against a deterministic-mode emp-tool
-registers that test. Two CI jobs build such a tree and run it, so a
-wire-format change fails CI instead of slipping through:
+registers that test, and only when that emp-tool hashes with SHA-256
+(the default `EMP_HASH_BACKEND`), since the baseline holds SHA-256
+digests. Two CI jobs build such a tree and run it, so a wire-format
+change fails CI instead of slipping through:
 
 - `deterministic-mode`, against a portable emp-tool;
 - `native-x86`, against an emp-tool built for the runner's CPU, where

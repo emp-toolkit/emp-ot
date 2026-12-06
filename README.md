@@ -502,6 +502,8 @@ The digests are reproducible only in a deterministic-mode build: a Release
 tree configured against an emp-tool built with `-DEMP_DETERMINISTIC_MODE=ON`.
 Such a tree registers the `trace_hash_baseline` test, which compares them
 with `test/trace_hash.baseline`; CI runs it, so a change to the wire fails CI.
+The baseline holds SHA-256 digests, so a tree on an emp-tool built with
+`EMP_HASH_BACKEND=blake3` skips the test.
 [`docs/wire-trace-hashes.md`](docs/wire-trace-hashes.md) has the workflow.
 
 ```
@@ -512,7 +514,7 @@ The current baseline, as ALICE sees it, is below: the first 16 hex digits of
 each direction's digest. Changing a row is fine when the wire is meant to
 change: say so in the commit message and update this table. The digests are
 of the Fiat-Shamir transcript under the default `sha256`; an emp-tool built
-with `EMP_FS_HASH=blake3` gives a different, consistent set.
+with `EMP_HASH_BACKEND=blake3` gives a different, consistent set.
 
 - `Ferret(b9)` and `SilentFerret(b9)` run over whole `SilentFerret` rounds,
   where the two are wire-identical by design, so their rows must stay equal.
