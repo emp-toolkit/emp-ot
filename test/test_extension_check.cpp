@@ -9,10 +9,7 @@
 //     retained-tail property;
 //   * validate every returned RCOT after the ordinary final end().
 //
-// The default-CSW cases are intentional: the first check also has to finish
-// CSW's deferred extraction check, even though the public session stays open.
-// SoftSpoken<8> additionally runs with BMM to cover a blocking, non-deferred
-// base-OT path.
+// SoftSpoken<8> additionally runs with BMM as its base OT.
 
 #include "emp-ot/emp-ot.h"
 #include "test/test.h"
@@ -53,9 +50,8 @@ void check_backend(const char* name, std::unique_ptr<OTExtension> ot,
     // full chunk; SoftSpoken can finish at 128-COT granularity once only 129
     // declared outputs remain.
     ot->begin(chunk + final_demand);
-    // No extension chunk exists yet. With CSW this must nevertheless finish
-    // the deferred base extraction check; with blocking BMM it is a no-op.
-    // Either way, the public session remains active for the first draw.
+    // No extension chunk exists yet, so this check is a no-op, and the
+    // public session remains active for the first draw.
     ot->check();
 
     // Produce chunk A, expose A[0], retain A[1..], then certify all of A.
@@ -63,7 +59,7 @@ void check_backend(const char* name, std::unique_ptr<OTExtension> ot,
     ot->check();
 
     // Drawing A[1] touches no backend state. check() must therefore be a
-    // no-op: no generated chunk, no deferred base check, no flush.
+    // no-op: no generated chunk, no flush.
     const IoCounts before_tail_a = counts(*io);
     ot->next_n(out.data() + 1, 1);
     ot->check();

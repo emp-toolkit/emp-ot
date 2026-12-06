@@ -63,8 +63,7 @@ namespace emp {
  *
  * This is a 2-round protocol with no third-flow extraction check (the
  * tightness comes from the correlation breaker, not from a challenge), so
- * it is a plain `OT`: supports_deferred_check() stays false and an OT
- * extension drives it through the blocking base_ot->send/recv path.
+ * it is a plain `OT`: an OT extension drives it through base_ot->send/recv.
  */
 template <int Level>
 class BMM_T : public OT {

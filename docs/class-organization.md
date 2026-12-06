@@ -37,7 +37,8 @@ emp-ot/
 │   ├── frodo/                   BMMFrodo's body + its FrodoPKE calls into third_party/frodokem, one file per level
 │   ├── aesop_ot/                AESOPOT4_T<512|768|1024> (two-message 1-out-of-4 OT over K-PKE; PQ) and
 │   │                            AESOPOT_T, binary OTs in pairs over it; its K-PKE is in mlkem/
-│   └── base_ot_select.h         BaseOtKind + make_base_ot (pick a base OT at run time)
+│   └── base_ot_select.h         DefaultBaseOT (the base OT every construction defaults to) +
+│   │                            BaseOtKind + make_base_ot (pick a base OT at run time)
 │
 ├── ot_extension/          RandomCOT extensions
 │   ├── ot_extension.h           OTExtension base

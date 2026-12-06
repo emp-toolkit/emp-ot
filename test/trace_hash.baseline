@@ -10,29 +10,29 @@ BMMFrodo1344           send=fcdfb4f1ac60a510 recv=fe37b19fff865880
 AESOPOT                send=4c09086162d30fdd recv=6db3ed3420d86662
 AESOPOT768             send=abd50c1b6aa651e7 recv=c8dfebe7fabd5b51
 AESOPOT1024            send=5fa1bdf5159928d8 recv=4687c895e8e53a9b
-IKNP semi              send=287955448d755465 recv=cd04c7cd34a67cbf
-IKNP chosen semi       send=84966b1094a7e10a recv=cbb1d60ff71c018b
-SoftSpoken<2> semi     send=13ed15521151897e recv=7a79dccb6607f2bc
-SoftSpoken<8> semi     send=13ed15521151897e recv=f48fae6bb792f728
-Ferret(b9) semi        send=3fc07e946f555717 recv=066073053c6992d4
-SilentFerret(b9) semi  send=3fc07e946f555717 recv=066073053c6992d4
-Ferret(b9) seeded semi send=b527bfe86d83e95e recv=9e3b8ccedfc40c3c
-SilentFerret(b9) seeded semi send=b527bfe86d83e95e recv=9e3b8ccedfc40c3c
-Ferret(b11) seeded semi send=644d60fb94567b3f recv=04fbd436fa2e496f
-F2kVOLE semi           send=b9db3af8d32cc93e recv=b3407775a1577c60
-FpVOLE semi            send=493c031b8b958f99 recv=3fdc63f9a651b615
-F2kVOLE(b9) semi       send=64741d02cc2e05d5 recv=f084ce3eaa5ddca6
-FpVOLE(b9) semi        send=b4fd45c864929675 recv=3fdc63f9a651b615
-IKNP mali              send=287955448d755465 recv=a40120973b3b3c45
-IKNP chosen mali       send=84966b1094a7e10a recv=c543b6b213e6aedd
-SoftSpoken<2> mali     send=13ed15521151897e recv=4a367a76f7926235
-SoftSpoken<8> mali     send=13ed15521151897e recv=dac3f1a077e99bdf
-Ferret(b9) mali        send=334ddb5fcd455ea7 recv=e751eba923b51545
-SilentFerret(b9) mali  send=334ddb5fcd455ea7 recv=e751eba923b51545
-Ferret(b9) seeded mali send=6d1a90865ca9e838 recv=fe8ff7b1edb216e6
-SilentFerret(b9) seeded mali send=6d1a90865ca9e838 recv=fe8ff7b1edb216e6
-Ferret(b11) seeded mali send=c4ede73850311f44 recv=2ebf30f4042bcc3f
-F2kVOLE mali           send=9b841da2e39f7535 recv=a0815b32610a4fae
-FpVOLE mali            send=b3cc32b26341a415 recv=383a76e7f4d37a7a
-F2kVOLE(b9) mali       send=b0948dafcdb499ed recv=d009db845a9581cd
-FpVOLE(b9) mali        send=71b4bfa92a34b911 recv=63f4d27ebbb8d646
+IKNP semi              send=b57d9bc283454c18 recv=f0fe61f87a00a88f
+IKNP chosen semi       send=6415f8733f1cb26c recv=f3fa4b1ad3bf07cb
+SoftSpoken<2> semi     send=e1c9642ffbb6d226 recv=218228eff9ff6765
+SoftSpoken<8> semi     send=e1c9642ffbb6d226 recv=377cf9eca09bfb3f
+Ferret(b9) semi        send=35ac627a64b7fcfc recv=a419ccc22dccfff7
+SilentFerret(b9) semi  send=35ac627a64b7fcfc recv=a419ccc22dccfff7
+Ferret(b9) seeded semi send=0e0576d68b6713c2 recv=2512b36d820ae5bc
+SilentFerret(b9) seeded semi send=0e0576d68b6713c2 recv=2512b36d820ae5bc
+Ferret(b11) seeded semi send=dfec4d07f690c4d1 recv=32b7b8d21ee68766
+F2kVOLE semi           send=6cc69a744517a55e recv=4ca53c90d9e4df1b
+FpVOLE semi            send=88a8148a6c90c31d recv=2b8930802ddd57c9
+F2kVOLE(b9) semi       send=48e76a44a3392753 recv=27c9a7bbf492860f
+FpVOLE(b9) semi        send=a4e77c24f1166739 recv=2b8930802ddd57c9
+IKNP mali              send=b57d9bc283454c18 recv=52755bd8f279cc60
+IKNP chosen mali       send=6415f8733f1cb26c recv=e188f2b8998caab4
+SoftSpoken<2> mali     send=e1c9642ffbb6d226 recv=9e9625436ab65c87
+SoftSpoken<8> mali     send=e1c9642ffbb6d226 recv=c8cd32118751f1dd
+Ferret(b9) mali        send=3796a2418c1d42c7 recv=0e981f414d995a2d
+SilentFerret(b9) mali  send=3796a2418c1d42c7 recv=0e981f414d995a2d
+Ferret(b9) seeded mali send=31850ac1e049ee45 recv=9030542739d7b0fd
+SilentFerret(b9) seeded mali send=31850ac1e049ee45 recv=9030542739d7b0fd
+Ferret(b11) seeded mali send=213b343ad1efd498 recv=8e53bbb2ce38e8c7
+F2kVOLE mali           send=f72b2f693e9738bf recv=4a1081995cd47ffa
+FpVOLE mali            send=2ae7fa5505f920ee recv=11764d2ac51927c1
+F2kVOLE(b9) mali       send=7e2824375c3acf69 recv=851ab21f854e476c
+FpVOLE(b9) mali        send=2821baddac1d84ce recv=453e22fe0a26308f

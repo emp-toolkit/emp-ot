@@ -287,7 +287,8 @@ int main() {
 
     constexpr PrimalLPNParameter tiny_svole_param(2, 0, 8);
     {
-        FpVOLE<> fp(ALICE, nullptr, false, tiny_svole_param);
+        FixedInputIO io(nullptr, 0);
+        FpVOLE<> fp(ALICE, &io, false, tiny_svole_param);
         const uint64_t delta = fp.delta();
         if (delta == 0 || delta >= AuthValueFp::PR_VAL) {
             std::cerr << "Fp default delta is not canonical and nonzero\n";
@@ -295,11 +296,13 @@ int main() {
         }
     }
     ok &= expect_rejected("Fp zero delta", "canonical nonzero", [&] {
-        FpVOLE<> fp(ALICE, nullptr, false, tiny_svole_param);
+        FixedInputIO io(nullptr, 0);
+        FpVOLE<> fp(ALICE, &io, false, tiny_svole_param);
         fp.set_delta(0);
     });
     ok &= expect_rejected("Fp noncanonical delta", "canonical nonzero", [&] {
-        FpVOLE<> fp(ALICE, nullptr, false, tiny_svole_param);
+        FixedInputIO io(nullptr, 0);
+        FpVOLE<> fp(ALICE, &io, false, tiny_svole_param);
         fp.set_delta(AuthValueFp::PR_VAL);
     });
 
@@ -425,7 +428,8 @@ int main() {
         extension.set_sid(SessionID{});
     });
     ok &= expect_rejected("zero sVOLE sid", "the session id is zero", [] {
-        F2kVOLE<> vole(ALICE, nullptr, false, tuning::ferret_b9);
+        FixedInputIO io(nullptr, 0);
+        F2kVOLE<> vole(ALICE, &io, false, tuning::ferret_b9);
         vole.set_sid(SessionID{});
     });
     ok &= expect_rejected("OT on a channel without a session root",
@@ -498,19 +502,13 @@ int main() {
         SoftSpoken<8> parent(BOB, nullptr, false, std::make_unique<DummyOT>(false));
         auto lane = parent.clone_lane(nullptr);
     });
-    ok &= expect_rejected("clone before base check", "deferred base-OT check has not run", [] {
-        SoftSpoken<8> parent(BOB, nullptr, false, std::make_unique<DummyOT>(false));
-        parent.setup_done = true;            // as after bootstrap over CSW,
-        parent.base_check_pending_ = true;   // before the first end()/check()
-        auto lane = parent.clone_lane(nullptr);
-    });
     ok &= expect_rejected("CSW send security bound", "length must be", [] {
         CSW csw(nullptr);
-        csw.send_core(nullptr, nullptr, 79);
+        csw.send(nullptr, nullptr, 79);
     });
     ok &= expect_rejected("CSW recv security bound", "length must be", [] {
         CSW csw(nullptr);
-        csw.recv_core(nullptr, nullptr, 79);
+        csw.recv(nullptr, nullptr, 79);
     });
     ok &= expect_rejected("BMM negative length", "invalid length or null buffer", [] {
         BMM bmm(nullptr);

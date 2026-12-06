@@ -3,14 +3,10 @@
 #include <memory>
 #include "emp-ot/ot_extension/ot_extension.h"
 #include "emp-ot/ot_extension/plane_check.h"
-#include "emp-ot/base_ot/csw.h"
+#include "emp-ot/base_ot/base_ot_select.h"
 #include "emp-ot/tuning.h"
 
 namespace emp {
-
-// Default base OT for IKNP. Change here to swap; OTExtension's contract
-// just needs any malicious-secure (when malicious_=true) OT subclass.
-using IKNPBaseOT = CSW;
 
 /*
  * IKNP OT Extension — RandomCOT backend.
@@ -51,7 +47,7 @@ class IKNP : public OTExtension { public:
 	              std::unique_ptr<OT> base_ot_ = nullptr)
 	    : OTExtension(party_, io_, malicious_,
 	                  base_ot_ ? std::move(base_ot_)
-	                           : std::unique_ptr<OT>(new IKNPBaseOT(io_))) {}
+	                           : std::unique_ptr<OT>(new DefaultBaseOT(io_))) {}
 
 	// ===== StreamingExtension contract =====
 	using OTExtension::begin;

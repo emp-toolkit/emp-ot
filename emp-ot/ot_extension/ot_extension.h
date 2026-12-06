@@ -5,7 +5,6 @@
 #include <algorithm>
 #include <memory>
 #include "emp-ot/ot.h"
-#include "emp-ot/base_ot/csw.h"
 #include "emp-ot/common/streaming_extension.h"
 
 namespace emp {
@@ -34,24 +33,9 @@ public:
     // expect !setup_done. (Inherited from StreamingExtension.)
 
     // Owned base OT for the subclass's bootstrap. Allocated by the
-    // subclass ctor (see IKNPBaseOT / SoftSpokenBaseOT / FerretBaseOT
-    // typedefs); each subclass picks its own default and can be
-    // overridden by passing a concrete OT into the subclass ctor.
+    // subclass ctor: a DefaultBaseOT (base_ot_select.h), unless the caller
+    // passes a concrete OT into the subclass ctor.
     std::unique_ptr<OT> base_ot;
-    // Non-null iff base_ot is CSW (the only base OT exposing the messy-core +
-    // deferred extraction-check split). Set in the ctor, and cleared with
-    // base_ot when Ferret's bootstrap moves the base OT away. When set, the
-    // subclass bootstrap calls *_core in begin() (buffering the base round-2
-    // bytes) and the deferred *_check at the tail of the first end() or
-    // mid-session check(), overlapping the base OT's last two flows with the
-    // extension's first message (3-round result). nullptr → blocking path
-    // (base_ot->send/recv).
-    CSW* csw_base_ = nullptr;
-    // One-shot: set true when the bootstrap runs *_core, cleared when end()
-    // (possibly through check()) runs the deferred *_check. Keyed off this (not
-    // setup_done / malicious) so the base check runs exactly once at the first
-    // certification boundary.
-    bool base_check_pending_ = false;
     // Sender-side bool[128] mirror of this->Delta. Maintained in sync
     // by the base ctor and set_delta — subclasses that need per-bit
     // access during bootstrap (IKNP per-row XOR, SoftSpoken α-slice
@@ -115,8 +99,7 @@ public:
     // active. A partial next_n() tail was generated and folded as part of its
     // whole backend chunk, so it is already certified and remains buffered for
     // subsequent draws. If the caller has consumed only such a certified tail,
-    // check() is a no-op. The first check still runs when a CSW bootstrap left
-    // its deferred base-OT extraction check pending.
+    // check() is a no-op.
     //
     // The default implementation deliberately composes the concrete virtual
     // end()/begin() lifecycle. This gives every OTExtension backend its own
@@ -126,7 +109,7 @@ public:
     // caller-owned tail.
     virtual void check() {
         expect_in_session_();
-        if (unchecked_chunk_ || base_check_pending_)
+        if (unchecked_chunk_)
             restart_session_preserving_leftover_();
         // Even an empty check establishes that this logical continuation has
         // no provisional material. Concrete end() implementations may close
@@ -150,8 +133,8 @@ protected:
     }
 
     // Concrete next() overrides mark once after successfully producing one
-    // backend chunk; concrete end() overrides clear only after every check and
-    // deferred base-OT check succeeds. This is per chunk (thousands of COTs),
+    // backend chunk; concrete end() overrides clear only after every check
+    // succeeds. This is per chunk (thousands of COTs),
     // never per COT.
     void mark_chunk_unchecked_() {
         unchecked_chunk_ = true;
@@ -162,8 +145,7 @@ protected:
         checked_continuation_idle_ = false;
     }
     bool can_close_checked_continuation_() const {
-        return checked_continuation_idle_ && !unchecked_chunk_ &&
-               !base_check_pending_;
+        return checked_continuation_idle_ && !unchecked_chunk_;
     }
     void mark_checked_continuation_closed_() {
         checked_continuation_idle_ = false;
@@ -192,9 +174,8 @@ protected:
     // (never copy-constructing a clone) is precisely what leaves every mutable
     // streaming/COT field at its clean in-class default — StreamingExtension's
     // in_session_/leftover_, COT's mitccrh/prg — so concurrent lanes share no
-    // mutable state and touch disjoint scratch. base_ot / csw_base_ /
-    // base_check_pending_ default to null/null/false, so the deferred base-OT
-    // extraction check is the PARENT's sole responsibility, run once on its io.
+    // mutable state and touch disjoint scratch. base_ot stays null: the base
+    // OT ran once, in the PARENT's bootstrap on its io.
     // See SoftSpoken::clone_lane.
     OTExtension(CloneInit, int party_, IOChannel* io_, bool malicious_)
         : StreamingExtension<block>(party_, malicious_) {
@@ -214,10 +195,6 @@ protected:
         this->io = io_;
         expecting(!malicious_ || base_ot->is_malicious_secure(),
                   "OT extension malicious mode requires a malicious-secure base OT");
-        // Detect a CSW base OT for the deferred-check overlap (CSW is the only
-        // OT setting this trait, so the static_cast is sound — no RTTI needed).
-        if (base_ot->supports_deferred_check())
-            csw_base_ = static_cast<CSW*>(base_ot.get());
         if (is_ot_sender()) {
             // Random Δ with bit 0 = 1 (LSB-encoded choice convention
             // shared across IKNP / SoftSpoken / Ferret). Reusing

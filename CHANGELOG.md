@@ -203,6 +203,29 @@ metadata is numeric (see the README's version guidance).
 
 ### Changed
 
+- One alias, `DefaultBaseOT` (`emp-ot/base_ot/base_ot_select.h`), sets the
+  base OT of every construction; `IKNPBaseOT`, `SoftSpokenBaseOT` and
+  `FerretBaseOT` are gone. It is `AESOPOT`: `IKNP`, `SoftSpoken`, `Ferret`
+  and `SilentFerret` bootstrap from `AESOPOT` (ML-KEM-512) by default
+  instead of `CSW`, and with them `F2kVOLE` and
+  `FpVOLE`, which run on `Ferret`. The bootstrap is one round trip, of 51,200
+  and 172,032 bytes for `SoftSpoken`'s 128 base OTs, and
+  it completes before the extension's first message. Pass `std::make_unique<CSW>(io)` as the base OT for the old
+  bootstrap. An extension built on its default base OT needs a non-null
+  channel, as `AESOPOT`'s constructor refuses a null one. `FpVOLE`'s base
+  sVOLE (Cope) runs `DefaultBaseOT` too, 61 OTs on `AESOPOT`, where
+  it ran 80 `CSW` OTs and dropped 19. Every transcript
+  of an extension or sVOLE on its default base OT changes: both parties must
+  upgrade together, and those 26 rows of `test/trace_hash.baseline` are
+  regenerated; the base-OT rows are unchanged.
+- `CSW` runs only as a whole OT, through `send` / `recv`. The extensions no
+  longer split it to overlap its extraction check with their own first and
+  last messages: a `CSW` passed as a base OT completes, check included, in
+  the bootstrap, as every other base OT does. `OT::supports_deferred_check`
+  and the public `CSW::send_core` / `recv_core` / `send_check` / `recv_check`
+  are gone, and `OTExtension::check()` does nothing when no chunk is
+  unchecked. `CSW`'s own bytes are unchanged; an extension bootstrapped from
+  it sends them in a different order.
 - The `trace_hash_baseline` gate is registered only against an emp-tool
   that hashes with SHA-256, the default `EMP_HASH_BACKEND`. The baseline
   holds SHA-256 digests, so a deterministic-mode Release tree on a BLAKE3

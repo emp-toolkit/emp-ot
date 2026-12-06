@@ -25,6 +25,16 @@ namespace emp {
 // AESOPOT1024 = AESOP's two-message 1-out-of-4 OT over the K-PKE of ML-KEM-512
 // / -768 / -1024, which runs binary OTs 2p and 2p+1 as one of them
 // (aesop_ot.h).
+//
+// DefaultBaseOT is the library's one base OT switch: every construction
+// that needs base OTs runs this one unless it is given another. That is the
+// bootstrap of IKNP, SoftSpoken, Ferret and SilentFerret, and through Ferret
+// of F2kVOLE and FpVOLE, and the OTs of FpVOLE's base sVOLE. Change it here,
+// and rebuild, to swap all of them; the choice shapes the transcript, so both
+// parties must build with the same one. A malicious-mode extension needs it
+// malicious-secure.
+using DefaultBaseOT = AESOPOT;
+
 enum class BaseOtKind { CSW, BMM, CO, PVW, BMM768, BMM1024,
                         BMMFrodo640, BMMFrodo976, BMMFrodo1344,
                         AESOPOT, AESOPOT768, AESOPOT1024 };

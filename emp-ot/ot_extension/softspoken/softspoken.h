@@ -3,21 +3,13 @@
 #include <emp-tool/emp-tool.h>
 #include "emp-ot/ot_extension/ot_extension.h"
 #include "emp-ot/ot_extension/plane_check.h"
-#include "emp-ot/base_ot/csw.h"
+#include "emp-ot/base_ot/base_ot_select.h"
 #include "emp-ot/common/cggm.h"
 #include "emp-ot/ot_extension/softspoken/sfvole_butterfly.h"
 #include "emp-ot/tuning.h"
 #include <cstdint>
 #include <cstring>
 #include <memory>
-
-namespace emp {
-
-// Default base OT for SoftSpoken. Change here to swap; OTExtension's
-// contract just needs any malicious-secure (when malicious_=true) OT.
-using SoftSpokenBaseOT = CSW;
-
-} // namespace emp
 
 namespace emp { namespace softspoken {
 
@@ -61,8 +53,8 @@ public:
     static constexpr int n = softspoken::n_subvoles<k>();
     static constexpr int Q = 1 << k;
 
-    // Default base OT is CSW (CDH-based "Blazing Fast" OT, malicious-secure).
-    // Pass another (PVW / BMM) via the fourth ctor arg.
+    // The base OT is DefaultBaseOT (base_ot_select.h) unless another is
+    // passed as the fourth ctor arg.
     explicit SoftSpoken(int party, IOChannel* io_,
                           bool malicious = true,
                           std::unique_ptr<OT> base_ot = nullptr);
@@ -79,9 +71,7 @@ public:
     // from that id (session_key_), so every lane, a lane of a lane included,
     // is its own keystream domain; no caller-chosen value can repeat one.
     // Both parties must clone in the same order, which keeps their derive()
-    // counters, and so the lanes' ids, in step. The parent's deferred base-OT
-    // check must have run first (its first end() or check()), so no lane
-    // certifies outputs ahead of it. This parent, and every `new_io`, must
+    // counters, and so the lanes' ids, in step. This parent, and every `new_io`, must
     // outlive the clone.
     std::unique_ptr<SoftSpoken> clone_lane(IOChannel* new_io) {
         const SessionID lane_sid = this->sid.derive();

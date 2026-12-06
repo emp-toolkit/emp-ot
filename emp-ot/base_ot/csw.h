@@ -34,18 +34,12 @@ namespace emp {
  * one pad learns H_3 of the other, and a ciphertext under the bare pad would
  * let it test guesses of the message it did not choose.
  *
- * Messy core + deferred check. send/recv_core deliver the messy core
- * (delivering the receiver its chosen pad while the other stays
- * pseudorandom) and stash the per-instance pads; send/recv_check run the
- * observable-RO challenge–prove–response extraction step over those pads.
- * Splitting the two lets an OT extension overlap the base OT's last two
- * flows with its own first message (the paper's round-preserving 3-round
- * result): the extension calls *_core in its bootstrap, so the core round-2
- * bytes and the extension's first message travel in the same direction with
- * no reply between them, and defers *_check to the very end of its session,
- * after its own consistency check. See the deferred-check wiring in iknp.cpp /
- * softspoken.cpp. Standalone callers use the monolithic send / recv
- * (= core + check back-to-back), wire-identical to a monolithic OT.
+ * Messy core, then check. send/recv run two steps back to back: the messy
+ * core (send_core_ / recv_core_), which gives the receiver its chosen pad
+ * while the other stays pseudorandom, and the observable-RO
+ * challenge–prove–response extraction step over those pads (send_check_ /
+ * recv_check_). The OT has completed, check included, when send / recv
+ * returns.
  *
  * Flushes only decide when bytes leave, never which bytes or in what order.
  * Each side flushes as soon as the peer can use what it has sent: the
@@ -64,14 +58,6 @@ class CSW : public OT { public:
 	// needs ℓ > 2σ, with σ = 40.
 	static constexpr int64_t kMinLength = 80;
 
-	// Exposes the messy-core + deferred extraction-check split. An OT
-	// extension reads this through the OT* it holds (mirroring
-	// is_malicious_secure()) and, when true, static_casts to CSW* to drive
-	// the *_core / *_check methods directly (CSW is the only base OT that
-	// sets this, so the cast is sound). A base OT leaving it false gets the
-	// blocking send/recv path.
-	bool supports_deferred_check() const override { return true; }
-
 	ECGroup G;
 
 	// sid is the inherited OT::sid: the one set via OT::set_sid before first
@@ -80,15 +66,11 @@ class CSW : public OT { public:
 	CSW(IOChannel * io_) {this->io = io_;}
 
 private:
-	// Per-instance state stashed by *_core for the deferred *_check (the
-	// extension calls core in begin() and check at the end of end()). For
-	// the standalone send/recv (= core+check back-to-back) these just bridge
-	// the two halves within one call.
+	// State that the core step leaves for the check step of the same call.
 	int64_t length_ = 0;
 	std::vector<block> p0_, p1_;        // sender pads p_{i,0}, p_{i,1}
 	std::vector<block> p_bi_;           // receiver chosen pads p_{i,b_i}
-	std::vector<uint8_t> b_copy_;       // receiver choices, copied: the caller's
-	                                    // b[] need not outlive the deferred check
+	std::vector<uint8_t> b_copy_;       // receiver choices
 
 	// ===== Random oracles. Each uses a distinct domain string and binds
 	// sid; all are independent and session-bound. =====
@@ -118,17 +100,15 @@ private:
 		return RO("emp-ot:sf-rot-check:h3", sid_v).absorb(x).squeeze_block();
 	}
 
-public:
 	// ----- Sender side. Plays the OT sender role (S in the paper). -----
 	// Messy core only: Round 1 recv + Round 2 core bytes (z, {c}). Stashes
-	// p0_/p1_ for the deferred check. z goes out as soon as round 1 is
-	// complete and the ciphertexts right after the pads; an extension's first
-	// message follows them in the same direction.
-	void send_core(const block * data0, const block * data1, int64_t length) {
+	// p0_/p1_ for the check. z goes out as soon as round 1 is complete and
+	// the ciphertexts right after the pads.
+	void send_core_(const block * data0, const block * data1, int64_t length) {
 		expecting(length >= kMinLength,
 		          "CSW: length must be ≥ 80 (paper requires ℓ > 2σ for σ=40)");
 		expect_ot_args(length, data0, data1,
-		               "CSW::send_core: invalid length or null buffer");
+		               "CSW::send: invalid length or null buffer");
 		fix_sid_();
 		length_ = length;
 
@@ -178,12 +158,12 @@ public:
 		io->flush();
 	}
 
-	// Deferred Round-2-tail + Round-3 check ({χ_i}, Π; recv otans' and verify),
-	// over the pads stashed by send_core. Aborts on mismatch. This is the
+	// Round-2-tail + Round-3 check ({χ_i}, Π; recv otans' and verify),
+	// over the pads stashed by send_core_. Aborts on mismatch. This is the
 	// observable-RO extraction step that makes CSW a simulation-extractable
 	// F_SF-rOT — it forces an accepting receiver to query the RO on its
 	// selected pad, so a simulator reads off the choice bit.
-	void send_check() {
+	void send_check_() {
 		const block sid_v = sid.value();
 		std::vector<block> h0((size_t)length_);
 		std::vector<block> chi((size_t)length_);
@@ -203,21 +183,19 @@ public:
 		block otans_prime;
 		io->recv_block(&otans_prime, 1);
 		expecting(cmpBlock(&otans, &otans_prime, 1),
-		          "CSW::send_check: otans verification failed (receiver misbehavior)");
+		          "CSW::send: otans verification failed (receiver misbehavior)");
 	}
 
 	// ----- Receiver side. Plays the OT receiver role (R in the paper). -----
 	// Messy core only: Round 1 send, Round 2 recv + decrypt. Stashes the chosen
-	// pads p_bi_ and a copy of b for the deferred check, and decrypts the
-	// outputs (local — the deferred check, not the decrypt, is what gates
-	// acceptance; the extension's own check + this base check both run before
-	// any output is consumed). Flushes the seed, so the sender derives T
+	// pads p_bi_ and a copy of b for the check, and decrypts the outputs
+	// (local — the check, not the decrypt, is what gates acceptance). Flushes the seed, so the sender derives T
 	// while this side builds {B_i}; the next recv drains {B_i}.
-	void recv_core(block * data, const bool * b, int64_t length) {
+	void recv_core_(block * data, const bool * b, int64_t length) {
 		expecting(length >= kMinLength,
 		          "CSW: length must be ≥ 80 (paper requires ℓ > 2σ for σ=40)");
 		expect_ot_args(length, data, b,
-		               "CSW::recv_core: invalid length or null buffer");
+		               "CSW::recv: invalid length or null buffer");
 		fix_sid_();
 		length_ = length;
 		b_copy_.resize(length);
@@ -269,11 +247,11 @@ public:
 		}
 	}
 
-	// Deferred challenge–prove–response check (recvs {χ_i}, Π; verifies against
+	// Challenge–prove–response check (recvs {χ_i}, Π; verifies against
 	// the stashed chosen pads; sends otans' as Round 3). Aborts on a malformed
 	// challenge — covers honest abort and the selective-failure-detected case.
 	// The trailing flush pushes otans' (and any bundled buffer) to the sender.
-	void recv_check() {
+	void recv_check_() {
 		const block sid_v = sid.value();
 		std::vector<block> chi((size_t)length_);
 		block proof;
@@ -290,21 +268,21 @@ public:
 		                        .squeeze_block();
 		block proof_check = check_h3(sid_v, otans_prime);
 		expecting(cmpBlock(&proof, &proof_check, 1),
-		          "CSW::recv_check: proof verification failed (sender misbehavior or selective-failure attack)");
+		          "CSW::recv: proof verification failed (sender misbehavior or selective-failure attack)");
 
 		io->send_block(&otans_prime, 1);
 		io->flush();
 	}
 
-	// Complete OT for standalone callers = core + check back-to-back, wire-
-	// identical to a monolithic implementation.
+public:
+	// The complete OT: core, then check.
 	void send(const block * data0, const block * data1, int64_t length) override {
-		send_core(data0, data1, length);
-		send_check();
+		send_core_(data0, data1, length);
+		send_check_();
 	}
 	void recv(block * data, const bool * b, int64_t length) override {
-		recv_core(data, b, length);
-		recv_check();
+		recv_core_(data, b, length);
+		recv_check_();
 	}
 };
 

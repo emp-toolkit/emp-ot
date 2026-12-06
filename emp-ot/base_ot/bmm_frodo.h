@@ -84,8 +84,7 @@ namespace emp {
  * transport's buffering, and a chunk costs one round trip.
  *
  * This is a 2-round protocol with no third-flow extraction check, so it is a
- * plain `OT`: supports_deferred_check() stays false and an OT extension
- * drives it through the blocking base_ot->send/recv path.
+ * plain `OT`: an OT extension drives it through base_ot->send/recv.
  */
 template <int Level>
 class BMMFrodo_T : public OT {

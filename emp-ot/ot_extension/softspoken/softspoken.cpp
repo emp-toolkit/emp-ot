@@ -91,7 +91,7 @@ SoftSpoken<k, kChunkBlocks>::SoftSpoken(int party, IOChannel* io_, bool maliciou
                               std::unique_ptr<OT> base_ot)
     : OTExtension(party, io_, malicious,
                   base_ot ? std::move(base_ot)
-                          : std::unique_ptr<OT>(new SoftSpokenBaseOT(io_))) {
+                          : std::unique_ptr<OT>(new DefaultBaseOT(io_))) {
 }
 
 // Clone ctor (see softspoken.h clone_lane). A FRESH object via the CloneInit
@@ -106,9 +106,6 @@ SoftSpoken<k, kChunkBlocks>::SoftSpoken(OTExtension::CloneInit ci,
                               IOChannel* new_io, SessionID lane_sid)
     : OTExtension(ci, parent.party, new_io, parent.malicious) {
     expecting(parent.setup_done, "clone_lane: parent not bootstrapped");
-    expecting(!parent.base_check_pending_,
-              "clone_lane: the parent's deferred base-OT check has not run "
-              "(call end() or check() on the parent first)");
     leaves_recv_ = parent.leaves_recv_;   // populated on the OT-sender role
     leaves_send_ = parent.leaves_send_;   // populated on the OT-receiver role
     for (int i = 0; i < n; ++i) alphas_[i] = parent.alphas_[i];
@@ -158,17 +155,8 @@ void SoftSpoken<k, kChunkBlocks>::bootstrap_send_() {
     }
 
     BlockVec received(total);
-    if (csw_base_) {
-        // CSW base: messy core now; the extraction check is deferred to
-        // send_end_ so the base round-2 bytes and the extension's first
-        // message share one flow (3-round overlap).
-        csw_base_->recv_core(received.data(),
-                             reinterpret_cast<bool*>(choices.data()), total);
-        base_check_pending_ = true;
-    } else {
-        base_ot->recv(received.data(),
-                      reinterpret_cast<bool*>(choices.data()), total);
-    }
+    base_ot->recv(received.data(),
+                  reinterpret_cast<bool*>(choices.data()), total);
 
     // Reconstruct each sub-VOLE's punctured GGM tree under path =
     // bit_reverse(α_i); cggm::eval_receiver then fills leaves[x] for
@@ -222,14 +210,7 @@ void SoftSpoken<k, kChunkBlocks>::bootstrap_recv_() {
             K1[i * k + j] = K1_buf[j];
         }
     }
-    if (csw_base_) {
-        // CSW base: messy core now; the extraction check is deferred to
-        // recv_end_.
-        csw_base_->send_core(K0.data(), K1.data(), total);
-        base_check_pending_ = true;
-    } else {
-        base_ot->send(K0.data(), K1.data(), total);
-    }
+    base_ot->send(K0.data(), K1.data(), total);
 
     if (malicious) pprf_check_send(keys.pprf_check);
 
@@ -462,12 +443,6 @@ void SoftSpoken<k, kChunkBlocks>::send_end_() {
                                       this->delta_bool),
                   "SoftSpoken subspace VOLE check failed");
     }
-    // Deferred base-OT extraction check, AFTER the subspace check so otans' is
-    // the one closing flow. OT-sender plays the base RECEIVER → recv_check.
-    if (base_check_pending_) {
-        csw_base_->recv_check();
-        base_check_pending_ = false;
-    }
     EMP_SS_PHASE_REPORT(send);
 }
 
@@ -571,13 +546,6 @@ void SoftSpoken<k, kChunkBlocks>::recv_end_() {
         block scratch[128];
         recv_chunk_pipeline(scratch, /*bs=*/1);
         plane_check_.send(this->io, this->sid.value());
-    }
-    // Deferred base-OT extraction check, AFTER the consistency-check send so
-    // the base challenge bundles into the same receiver→sender run. OT-receiver
-    // plays the base SENDER → send_check (its recv otans' flushes the bundle).
-    if (base_check_pending_) {
-        csw_base_->send_check();
-        base_check_pending_ = false;
     }
     // Flush any d_buf bytes still buffered in NetIO so the peer's
     // matching recv_next_ can complete.

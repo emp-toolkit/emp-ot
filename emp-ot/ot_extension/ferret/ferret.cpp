@@ -62,7 +62,7 @@ Ferret::Ferret(int party, IOChannel *io,
 		PrimalLPNParameter param)
 	: OTExtension(party, io, malicious,
 	              base_ot ? std::move(base_ot)
-	                      : std::unique_ptr<OT>(new FerretBaseOT(io))) {
+	                      : std::unique_ptr<OT>(new DefaultBaseOT(io))) {
 	validate_primal_lpn_parameter(param);
 	this->param = param;
 
@@ -204,11 +204,7 @@ void Ferret::bootstrap_() {
 	if (!io->fs_enabled())
 		io->enable_fs(/*send_first=*/is_ot_sender());
 
-	// base_ot moves into the nested source below, which runs it (including
-	// any deferred base-OT check). Clear csw_base_, this instance's CSW view
-	// of it, so no dangling alias remains.
-	csw_base_ = nullptr;
-
+	// base_ot moves into the nested source below, which runs it.
 	block *dst = carry_next_.data();
 	int64_t n = param.M;
 	if (seeded_) {

@@ -3,7 +3,7 @@
 #include "emp-ot/common/mp_gadget.h"
 #include "emp-ot/common/table_alloc.h"
 #include "emp-ot/ot_extension/ot_extension.h"
-#include "emp-ot/base_ot/csw.h"
+#include "emp-ot/base_ot/base_ot_select.h"
 #include "emp-ot/tuning.h"
 #include <memory>
 
@@ -12,12 +12,6 @@
 // as long as the dtor is out-of-line (it is).
 
 namespace emp {
-
-// Default base OT for Ferret. Forwarded into the inner SoftSpoken<8>
-// bootstrap (or the inner ferret_b9 in the tiered-bootstrap path).
-// Change here to swap; OTExtension's contract just needs any
-// malicious-secure (when malicious=true) OT.
-using FerretBaseOT = CSW;
 
 template <typename AuthValue, int d> class Lpn;
 
@@ -107,8 +101,9 @@ class Ferret : public OTExtension {
 public:
 	PrimalLPNParameter param;
 
-	// `base_ot` is forwarded to the internal SoftSpoken<8> bootstrap.
-	// Default (nullptr) → a FerretBaseOT (CSW). The optional final
+	// `base_ot` is forwarded to the internal SoftSpoken<8> bootstrap (or to
+	// the inner ferret_b9 in the tiered-bootstrap path). Default (nullptr)
+	// → a DefaultBaseOT (base_ot_select.h). The optional final
 	// parameter selects the Ferret LPN parameter set (default ferret_b12).
 	Ferret(int party, IOChannel *io, bool malicious = true,
 			std::unique_ptr<OT> base_ot = nullptr,

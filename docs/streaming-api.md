@@ -366,8 +366,6 @@ The contract is:
 - `check()` requires an active caller-owned session and leaves it active.
 - It completes every backend consistency check covering chunks generated
   since `begin()` or the preceding successful `check()`.
-- On the first call it also completes a deferred CSW base-OT extraction
-  check, even if no user chunk was requested yet.
 - A sub-chunk `next_n()` request generates and folds one whole backend chunk.
   The unused suffix is therefore covered by the same successful check and stays
   buffered. It is served before any post-check chunk is generated.

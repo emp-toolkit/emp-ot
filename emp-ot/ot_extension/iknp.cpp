@@ -57,15 +57,7 @@ void IKNP::send_begin_() {
 		// the OT-sender convention shared across IKNP / SoftSpoken /
 		// Ferret.
 		block k0[128];
-		if (csw_base_) {
-			// CSW base: messy core now; the extraction check is deferred
-			// to send_end_ so the base round-2 bytes and the extension's first
-			// message share one flow (3-round overlap).
-			csw_base_->recv_core(k0 + 1, delta_bool + 1, 127);
-			base_check_pending_ = true;
-		} else {
-			base_ot->recv(k0 + 1, delta_bool + 1, 127);
-		}
+		base_ot->recv(k0 + 1, delta_bool + 1, 127);
 		for (int64_t i = 1; i < 128; ++i)
 			G0[i].reseed(&k0[i]);
 		if (malicious && !io->fs_enabled())
@@ -85,13 +77,6 @@ void IKNP::send_end_() {
 		send_next_(scratch.data());
 		expecting(plane_check_.verify(io, sid.value(), delta_bool),
 		          "OT Extension check failed");
-	}
-	// Deferred base-OT extraction check, AFTER the extension's own check so the
-	// base challenge bundles into the receiver→sender run and otans' is the one
-	// closing flow. Sender plays the base RECEIVER → recv_check (sends otans').
-	if (base_check_pending_) {
-		csw_base_->recv_check();
-		base_check_pending_ = false;
 	}
 }
 
@@ -134,14 +119,7 @@ void IKNP::recv_begin_() {
 		block k0[128], k1[128];
 		this->prg.random_block(k0, 128);
 		this->prg.random_block(k1, 128);
-		if (csw_base_) {
-			// CSW base: messy core now; the extraction check is
-			// deferred to recv_end_.
-			csw_base_->send_core(k0 + 1, k1 + 1, 127);
-			base_check_pending_ = true;
-		} else {
-			base_ot->send(k0 + 1, k1 + 1, 127);   // base_ot->send flushes internally
-		}
+		base_ot->send(k0 + 1, k1 + 1, 127);   // base_ot->send flushes internally
 		for (int64_t i = 1; i < 128; ++i) {
 			G0[i].reseed(&k0[i]);
 			G1[i].reseed(&k1[i]);
@@ -159,15 +137,6 @@ void IKNP::recv_end_() {
 		BlockVec scratch(block_size);
 		recv_next_(scratch.data());
 		plane_check_.send(io, sid.value());
-	}
-	// Deferred base-OT extraction check, AFTER the consistency-check send so
-	// the base challenge (chi, proof) bundles into the same receiver→sender run.
-	// Receiver plays the base SENDER → send_check (sends chi/proof, then its
-	// recv otans' flushes the whole bundle and verifies). otans' is the one
-	// closing sender→receiver flow → 3 rounds.
-	if (base_check_pending_) {
-		csw_base_->send_check();
-		base_check_pending_ = false;
 	}
 	// Recv-side rcot is send-only over its lifetime — the last
 	// recv_next_ batch (and the malicious tail above) sit in

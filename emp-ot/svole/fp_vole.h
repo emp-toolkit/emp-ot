@@ -177,7 +177,7 @@ struct alignas(16) AuthValueFp {
       std::vector<AuthValueFp> seed_pairs(triple_n);
       // Derived child sids, each computed once (same counter ticks on both
       // parties) and passed to whichever role runs: one for the COPE base
-      // OT (CSW), then one for the pre-stage gadgets, whose checks,
+      // OT, then one for the pre-stage gadgets, whose checks,
       // challenges and cGGM tree keys must not share the main gadgets'.
       const block bv_sid = svole.sid.derive().value();
       const block pre_sid = svole.sid.derive().value();

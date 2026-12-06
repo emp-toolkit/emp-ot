@@ -39,13 +39,6 @@ public:
 	// Security level of the OT protocol.
 	virtual bool is_malicious_secure() const { return false; }
 
-	// True iff this base OT exposes the messy-core + deferred extraction-check
-	// split (CSW is the only one). An OT extension uses this to overlap the
-	// base OT's last two flows with its own first message (3-round result); a
-	// default (false) base OT gets the blocking path. Static capability trait,
-	// mirroring is_malicious_secure().
-	virtual bool supports_deferred_check() const { return false; }
-
 	// Per-session domain separator. A sid set before the first use is kept.
 	// Otherwise the first use takes the channel's next session id
 	// (IOChannel::next_session_id()); on a channel without a session root the

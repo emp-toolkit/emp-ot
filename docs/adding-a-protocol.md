@@ -274,7 +274,7 @@ In both shapes the overrides must:
 3. Call `mark_chunk_unchecked_()` after `next()` successfully produces its
    whole backend chunk. This is one update per chunk, not per RCOT.
 4. Call `mark_chunks_checked_()` only after `end()` has successfully completed
-   its extension and deferred base-OT checks.
+   its checks.
 5. Call `exit_session_()` at the bottom of `end()`.
 
 These are protected helpers:
@@ -293,11 +293,9 @@ outputs as already certified.
 ```cpp
 // emp-ot/ot_extension/myiknp.h
 #include "emp-ot/ot_extension/ot_extension.h"
-#include "emp-ot/base_ot/csw.h"   // your chosen base OT
+#include "emp-ot/base_ot/base_ot_select.h"   // DefaultBaseOT
 
 namespace emp {
-
-using MyIKNPBaseOT = CSW;   // pick a malicious-secure base OT
 
 class MyIKNP : public OTExtension {
 public:
@@ -305,7 +303,7 @@ public:
                     std::unique_ptr<OT> base_ot = nullptr)
         : OTExtension(party, io, malicious,
                       base_ot ? std::move(base_ot)
-                              : std::unique_ptr<OT>(new MyIKNPBaseOT(io))) {}
+                              : std::unique_ptr<OT>(new DefaultBaseOT(io))) {}
 
     int64_t chunk_size() const override { return /* per-next() batch */; }
 
@@ -441,16 +439,17 @@ a chosen-input phase), inherit from `RandomCOT` instead and override
 `send_cot` / `recv_cot` and `send_rot` / `recv_rot` helpers then come
 from the base classes.
 
-If you want an OT extension to default to your base OT, set the alias
-next to the extension:
+If you want every construction to default to your base OT, set the
+library's one switch:
 
 ```cpp
-// emp-ot/ot_extension/myiknp.h
-using MyIKNPBaseOT = MyBaseOT;
+// emp-ot/base_ot/base_ot_select.h
+using DefaultBaseOT = MyBaseOT;
 ```
 
-The extension's constructor falls back to `MyIKNPBaseOT` when the
-caller passes `base_ot = nullptr`.
+Each extension's constructor falls back to `DefaultBaseOT` when the
+caller passes `base_ot = nullptr`, and `FpVOLE`'s base sVOLE runs it too.
+Both parties must build with the same one.
 
 ---
 

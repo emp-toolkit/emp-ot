@@ -1,7 +1,7 @@
 #ifndef EMP_OT_SVOLE_FP_BASE_SVOLE_H__
 #define EMP_OT_SVOLE_FP_BASE_SVOLE_H__
 
-#include "emp-ot/base_ot/csw.h"
+#include "emp-ot/base_ot/base_ot_select.h"
 #include "emp-ot/svole/fp_utility.h"
 #include "emp-tool/emp-tool.h"
 #include <algorithm>
@@ -19,13 +19,22 @@
 // (ALICE) must be the inner-Ferret COT-*sender* to drive the main
 // MPFSS sibling-OT layer (c[j]=base[j]^K0[j], identical to the F_2k
 // case). The two roles conflict, so Cope runs its own base OTs instead
-// of a second Ferret with swapped roles: CSW, which is malicious-secure,
-// through its standalone send / recv, which run the core and the
-// extraction check back to back, so every CSW round has completed before
-// Cope uses an output. A CSW batch holds at least CSW::kMinLength OTs;
-// Cope needs one per bit of Δ (MERSENNE_PRIME_EXP = 61) and drops the rest.
+// of a second Ferret with swapped roles: DefaultBaseOT (base_ot_select.h),
+// one per bit of Δ (MERSENNE_PRIME_EXP = 61), in one call that completes
+// before Cope uses an output. A base OT with a smallest batch, as CSW's
+// kMinLength, runs that many and Cope drops the rest. AESOPOT runs OTs 2p and 2p+1 as one 1-out-of-4 OT (aesop_ot.h), so
+// a malicious Cope receiver can make a pair's two keys depend on both of
+// its bits of Δ: a selective failure can then test a predicate of two bits
+// of Δ at once, on top of the one-bit tests described at sender_check.
 
 namespace emp {
+
+// Fewest OTs one call of base OT T may run: T::kMinLength where T has one.
+template <typename T>
+constexpr int64_t base_ot_min_length() {
+  if constexpr (requires { T::kMinLength; }) return T::kMinLength;
+  else return 1;
+}
 
 // =================================================================
 // Cope — COPE folding chosen-input OT into F_p sVOLE pairs.
@@ -36,7 +45,7 @@ public:
   int party;
   int64_t m;
   IOChannel *io;
-  block sid;                 // session id forwarded to the base CSW
+  block sid;                 // session id forwarded to the base OT
   __uint128_t delta;
   std::vector<PRG> G0, G1;
   std::unique_ptr<bool[]> delta_bool;
@@ -53,16 +62,19 @@ public:
     delta_bool.reset(new bool[m]);
     delta64_to_bool(delta_bool.get(), delta_in);
 
-    // Choice bits: Δ's m bits, then fresh random bits up to CSW's batch.
-    const int64_t n = std::max<int64_t>(m, CSW::kMinLength);
+    // Choice bits: Δ's m bits, then fresh random bits up to the base OT's
+    // smallest batch.
+    const int64_t n = std::max<int64_t>(m, base_ot_min_length<DefaultBaseOT>());
     std::unique_ptr<bool[]> choice(new bool[n]);
     std::copy(delta_bool.get(), delta_bool.get() + m, choice.get());
-    PRG prg;
-    prg.random_bool(choice.get() + m, n - m);
+    if (n > m) {
+      PRG prg;
+      prg.random_bool(choice.get() + m, n - m);
+    }
     std::vector<block> K(n);
-    CSW csw(io);
-    csw.set_sid(sid);
-    csw.recv(K.data(), choice.get(), n);   // core + check: all CSW rounds done
+    DefaultBaseOT ot(io);
+    ot.set_sid(sid);
+    ot.recv(K.data(), choice.get(), n);
 
     G0.resize(m);
     for (int64_t i = 0; i < m; ++i)
@@ -72,13 +84,13 @@ public:
   // recver
   void initialize() {
     // K0 = K[0, n), K1 = K[n, 2n); only the first m OTs feed Cope.
-    const int64_t n = std::max<int64_t>(m, CSW::kMinLength);
+    const int64_t n = std::max<int64_t>(m, base_ot_min_length<DefaultBaseOT>());
     std::vector<block> K(2 * n);
     PRG prg;
     prg.random_block(K.data(), 2 * n);
-    CSW csw(io);
-    csw.set_sid(sid);
-    csw.send(K.data(), K.data() + n, n);   // core + check: all CSW rounds done
+    DefaultBaseOT ot(io);
+    ot.set_sid(sid);
+    ot.send(K.data(), K.data() + n, n);
 
     G0.resize(m);
     G1.resize(m);
