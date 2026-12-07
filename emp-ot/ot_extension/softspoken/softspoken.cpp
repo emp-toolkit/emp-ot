@@ -78,6 +78,34 @@
 //       chunk's challenges. One 128-OT sacrificial chunk runs in *_end
 //       before the receiver sends Ũ and the digest of its per-plane
 //       folds, and the sender compares them with its own.
+//
+// ===== Window streams =====
+//
+// clone_window (softspoken.h) gives a second stream over the same checked
+// leaves and on the same channel: the subspace VOLE of the window's chunks
+// [first_chunk_, n) alone, which is Roy '22's construction with the
+// repetition code of that length in place of length n. It runs the chunk
+// pipeline above with these differences:
+//
+//   1. Only the window's chunks are expanded, under the window stream's own
+//      session keys (its own session id), so its keystream never meets the
+//      parent's or a lane's at the same counter, where a full and a window
+//      chunk together would show the receiver the difference of their u.
+//   2. u_canonical is the u of the window's first chunk, and the d_bufs are
+//      those of its other chunks.
+//   3. Pinning: plane 0 as in every stream; every other plane below the
+//      window is zero on both sides.
+//   4. PlaneCheck folds all 128 planes, the window's first chunk among them:
+//      that chunk ties Ũ to the choice bits, and without it the receiver
+//      could shift every corrected chunk by one common error and claim a Ũ
+//      that matches.
+//
+// The window stream has its own PlaneCheck, and its end() its own sacrificial
+// window chunk; the sender verifies under Δ restricted to bit 0 and the
+// window. Its chunks never enter the parent's fold, nor the parent's its
+// own: with window chunks added into the parent's per-plane sums, a receiver
+// could shift the choice bits that the full COTs carry on the window's
+// chunks, make up for it in the window chunks' Ũ, and pass under every Δ.
 
 #include "emp-ot/ot_extension/softspoken/softspoken.h"
 #include "emp-ot/ot_extension/softspoken/ss_bench_phases.h"
@@ -107,6 +135,7 @@ SoftSpoken<k, kChunkBlocks>::SoftSpoken(OTExtension::CloneInit ci,
     : OTExtension(ci, parent.party, new_io, parent.malicious) {
     expecting(parent.setup_done, "clone_lane: parent not bootstrapped");
     leaves_ = parent.leaves_;
+    first_chunk_ = parent.first_chunk_;   // a lane of a window stream is one
     for (int i = 0; i < n; ++i) alphas_[i] = parent.alphas_[i];
     this->Delta = parent.Delta;
     std::memcpy(this->delta_bool, parent.delta_bool, sizeof(this->delta_bool));
@@ -121,6 +150,25 @@ SoftSpoken<k, kChunkBlocks>::SoftSpoken(OTExtension::CloneInit ci,
     // role, so both ends of the lane agree.
     if (this->malicious && !new_io->fs_enabled())
         new_io->enable_fs(this->is_ot_sender());
+}
+
+// Window ctor (see softspoken.h clone_window): a clone on the parent's own
+// channel, turned into a window stream. Its Δ is the parent's on bit 0 and the
+// window and zero elsewhere, which is the Δ its COTs are correlated under and
+// the one its consistency check verifies; the receiver's stays zero.
+template <int k, int kChunkBlocks>
+SoftSpoken<k, kChunkBlocks>::SoftSpoken(WindowInit, const SoftSpoken& parent,
+                                        SessionID window_sid, int min_bits)
+    : SoftSpoken(OTExtension::CloneInit{}, parent, parent.io, window_sid) {
+    expecting(parent.first_chunk_ == 0,
+              "clone_window: a window stream has no window streams");
+    const int c = window_chunks(min_bits);
+    expecting(c >= 1,
+              "clone_window: min_bits must be from 1 to the bits above chunk 0");
+    first_chunk_ = n - c;
+    const int o = softspoken::bit_offset<k>(first_chunk_);
+    for (int p = 1; p < o; ++p) this->delta_bool[p] = false;
+    this->Delta = this->Delta & window_mask(min_bits);
 }
 
 template <int k, int kChunkBlocks>
@@ -489,6 +537,8 @@ void SoftSpoken<k, kChunkBlocks>::send_next_(block* out) {
 template <int k, int kChunkBlocks>
 void SoftSpoken<k, kChunkBlocks>::send_chunk_pipeline(block* out, int64_t bs) {
     const int64_t b0 = cur_send_b0_;             // PRG counter offset
+    // The chunks this stream extends: all n, or a window stream's.
+    const int lo = first_chunk_;
 
     ensure_chunk_scratch_();
     block* w_planes_chunk = planes_chunk_.data();
@@ -505,7 +555,7 @@ void SoftSpoken<k, kChunkBlocks>::send_chunk_pipeline(block* out, int64_t bs) {
     {
         EMP_SS_PHASE(send, butterfly);
         const block* leaves = leaves_->data();
-        for (int i = 0; i < n; ++i) {
+        for (int i = lo; i < n; ++i) {
             block* w_i = w_planes_chunk + softspoken::bit_offset<k>(i) * bs;
             const block* leaves_i = leaves + softspoken::leaf_offset<k>(i);
             softspoken::with_width<k>(i, [&](auto w) {
@@ -515,9 +565,10 @@ void SoftSpoken<k, kChunkBlocks>::send_chunk_pipeline(block* out, int64_t bs) {
         }
     }
 
-    // Pull this chunk's batched d_bufs (n-1 vectors of bs blocks).
-    if (n > 1) {
-        const int64_t total_d_blocks = (int64_t)(n - 1) * bs;
+    // Pull this chunk's batched d_bufs (one vector of bs blocks per chunk
+    // after the stream's first).
+    if (n - lo > 1) {
+        const int64_t total_d_blocks = (int64_t)(n - lo - 1) * bs;
         {
             EMP_SS_PHASE(send, io);
             this->io->recv_block(d_bufs, total_d_blocks);
@@ -527,9 +578,9 @@ void SoftSpoken<k, kChunkBlocks>::send_chunk_pipeline(block* out, int64_t bs) {
         // same bytes via send_data, so both sides' PlaneCheck::fold draws
         // the same challenges.
         EMP_SS_PHASE(send, derand);
-        for (int i = 1; i < n; ++i) {
+        for (int i = lo + 1; i < n; ++i) {
             block* w_i = w_planes_chunk + softspoken::bit_offset<k>(i) * bs;
-            const block* d_i = d_bufs + (i - 1) * bs;
+            const block* d_i = d_bufs + (i - lo - 1) * bs;
             // Sub-space VOLE derandomization: for each set bit b of
             // alpha_i, XOR d_i into plane b. Mirrors the sender's
             // d_i = u_canonical ^ u_temp_i contribution. Masked, not
@@ -555,6 +606,11 @@ void SoftSpoken<k, kChunkBlocks>::send_chunk_pipeline(block* out, int64_t bs) {
         // u_canonical. The fold work for sub-VOLE 0 plane 0 above is wasted;
         // skipping it would split the sfvole API.
         std::memset(w_planes_chunk, 0, sizeof(block) * bs);
+        // A window chunk leaves the planes below the window unwritten: zero
+        // them (plane 0 among them, as above).
+        if (lo > 0)
+            std::memset(w_planes_chunk, 0,
+                        sizeof(block) * softspoken::bit_offset<k>(lo) * bs);
 
         // Transpose 128 × (bs*128) bit-matrix → bs*128 output blocks.
         // w_planes_chunk's plane-major layout is exactly the row-major
@@ -606,6 +662,8 @@ void SoftSpoken<k, kChunkBlocks>::recv_next_(block* out) {
 template <int k, int kChunkBlocks>
 void SoftSpoken<k, kChunkBlocks>::recv_chunk_pipeline(block* out, int64_t bs) {
     const int64_t b0 = cur_recv_b0_;
+    // The chunks this stream extends: all n, or a window stream's.
+    const int lo = first_chunk_;
 
     ensure_chunk_scratch_();
     block* v_planes_chunk = planes_chunk_.data();
@@ -615,8 +673,8 @@ void SoftSpoken<k, kChunkBlocks>::recv_chunk_pipeline(block* out, int64_t bs) {
     // (16 KB at kChunkBlocks=1024). Default 8 MB main-thread stack and
     // typical thread stacks (256 KB+) handle the 32 KB pair comfortably;
     // the inner loop benefits from the buffers being reliably hot.
-    block u_canonical[kChunkBlocks];   // sub-VOLE 0's u
-    block u_temp[kChunkBlocks];        // sub-VOLE i ≥ 1
+    block u_canonical[kChunkBlocks];   // the stream's first chunk's u
+    block u_temp[kChunkBlocks];        // each later chunk's
 
     // One session AES key, scheduled once per chunk and shared across every
     // sub-VOLE's butterfly (the session is constant within a chunk); see
@@ -624,7 +682,8 @@ void SoftSpoken<k, kChunkBlocks>::recv_chunk_pipeline(block* out, int64_t bs) {
     AES_KEY session_K;
     AES_set_encrypt_key(session_key_(cur_recv_session_), &session_K);
 
-    // Sub-VOLE 0 produces u_canonical (no d_buf for i=0). The i ≥ 1 loop
+    // The stream's first chunk (chunk 0, or a window's first) produces
+    // u_canonical and has no d_buf. The loop over the later ones
     // interleaves each butterfly with its d_buf_i = u_canonical ⊕ u_temp
     // build; the phase timer bills both to `butterfly` (the XOR is a small
     // fraction of the loop; the standalone kernel bench separates them if
@@ -632,27 +691,30 @@ void SoftSpoken<k, kChunkBlocks>::recv_chunk_pipeline(block* out, int64_t bs) {
     {
         EMP_SS_PHASE(recv, butterfly);
         const block* leaves = leaves_->data();
-        softspoken::with_width<k>(0, [&](auto w) {
+        softspoken::with_width<k>(lo, [&](auto w) {
             softspoken::sfvole_sender_butterfly<decltype(w)::value>(
-                leaves, &session_K, b0, bs, u_canonical, v_planes_chunk);
+                leaves + softspoken::leaf_offset<k>(lo), &session_K, b0, bs,
+                u_canonical,
+                v_planes_chunk + softspoken::bit_offset<k>(lo) * bs);
         });
 
-        // For i ≥ 1: produce u_temp and v_i, then d_buf_i = u_canonical ⊕ u_temp.
-        for (int i = 1; i < n; ++i) {
+        // For each later i: produce u_temp and v_i, then
+        // d_buf_i = u_canonical ⊕ u_temp.
+        for (int i = lo + 1; i < n; ++i) {
             block* v_i = v_planes_chunk + softspoken::bit_offset<k>(i) * bs;
             const block* leaves_i = leaves + softspoken::leaf_offset<k>(i);
             softspoken::with_width<k>(i, [&](auto w) {
                 softspoken::sfvole_sender_butterfly<decltype(w)::value>(
                     leaves_i, &session_K, b0, bs, u_temp, v_i);
             });
-            block* d_i = d_bufs + (i - 1) * bs;
+            block* d_i = d_bufs + (i - lo - 1) * bs;
             xorBlocks_arr(d_i, u_canonical, u_temp, bs);
         }
     }
 
-    // One batched send: (n-1) * bs blocks.
-    if (n > 1) {
-        const int64_t total_d_blocks = (int64_t)(n - 1) * bs;
+    // One batched send: bs blocks per chunk after the stream's first.
+    if (n - lo > 1) {
+        const int64_t total_d_blocks = (int64_t)(n - lo - 1) * bs;
         // send_block → send_data absorbs d_bufs into the IOChannel FS
         // transcript; the matching OT-sender's recv_block does the same,
         // so both sides' PlaneCheck::fold draws the same challenges.
@@ -676,7 +738,11 @@ void SoftSpoken<k, kChunkBlocks>::recv_chunk_pipeline(block* out, int64_t bs) {
         // 0 to u_canonical, so after Conv bit_0(out[j]) = bit_j(u_canonical)
         // = receiver's intrinsic choice bit. Mirrored on the sender side
         // by W_0[0] := 0. The fold work for sub-VOLE 0 plane 0 above is
-        // wasted; skipping it would split the sfvole API.
+        // wasted; skipping it would split the sfvole API. A window chunk
+        // leaves the planes below the window unwritten: zero them first.
+        if (lo > 0)
+            std::memset(v_planes_chunk, 0,
+                        sizeof(block) * softspoken::bit_offset<k>(lo) * bs);
         std::memcpy(v_planes_chunk, u_canonical, sizeof(block) * bs);
 
         // Transpose 128 × (bs*128) bit-matrix → bs*128 output blocks.
