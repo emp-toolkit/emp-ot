@@ -140,6 +140,61 @@ public:
             new SoftSpoken(OTExtension::CloneInit{}, *this, new_io, lane_sid));
     }
 
+    // Window streams. A window stream is a clone that, like a lane, shares
+    // this (already-bootstrapped) instance's checked leaves and Δ and takes a
+    // fresh child of its session id, but stays on this instance's channel and
+    // extends only the widest chunks: the last window_chunks(min_bits) of
+    // them, the fewest whose widths add up to at least min_bits. Its first
+    // chunk gives the choice bits and each other chunk takes one correction
+    // bit, so a window COT costs window_chunks(min_bits) - 1 bits instead of
+    // n - 1.
+    //
+    // A window COT is correlated under Δ & window_mask(min_bits), which is
+    // the window stream's Delta: M = K ⊕ u·Δ holds on bit 0 (the choice bit u,
+    // as in every COT) and on the window, and both blocks are zero on every
+    // other bit. The receiver lacks only the window's bits of its key, so a
+    // window COT must never be hashed: the chosen-message and random-OT
+    // wrappers refuse a window stream. What it gives is random COTs, with or
+    // without the chosen-choice correction (send_cot / recv_cot).
+    //
+    // The window stream is an extension of its own: its session keys come
+    // from its own session id, and it has its own begin / next / check / end,
+    // counted plan and consistency check, with its own sacrificial chunk. Its
+    // check covers its chunks only, and this instance's check never covers
+    // them. Both parties must clone in the same order relative to their other
+    // clones and with the same min_bits, and then draw from this instance and
+    // from the window stream in one order, since the two share the channel
+    // and its transcript. The channel must outlive the window stream. A
+    // window stream has lanes (clone_lane) but no window streams of its own.
+    std::unique_ptr<SoftSpoken> clone_window(int min_bits) {
+        const SessionID window_sid = this->sid.derive();
+        return std::unique_ptr<SoftSpoken>(
+            new SoftSpoken(WindowInit{}, *this, window_sid, min_bits));
+    }
+
+    // The number of chunks a window of at least min_bits bits takes, or -1 if
+    // the chunks above chunk 0 have fewer bits.
+    static constexpr int window_chunks(int min_bits) {
+        int bits = 0, c = 0;
+        while (c < n - 1 && bits < min_bits) {
+            bits += softspoken::width<k>(n - 1 - c);
+            ++c;
+        }
+        return (min_bits >= 1 && bits >= min_bits) ? c : -1;
+    }
+
+    // The bits of Δ a window COT of at least min_bits bits is correlated
+    // under: bit 0 and the window's chunks, which run up to bit 127.
+    static constexpr block window_mask(int min_bits) {
+        const int c = window_chunks(min_bits);
+        const int o = c > 0 ? softspoken::bit_offset<k>(n - c) : 128;
+        const uint64_t lo = o >= 64 ? 1 : ((~uint64_t{0} << o) | 1);
+        const uint64_t hi = o >= 128 ? 0
+                          : o >= 64  ? (~uint64_t{0} << (o - 64))
+                                     : ~uint64_t{0};
+        return makeBlock(hi, lo);
+    }
+
     static constexpr int kChunkBlocks_value = kChunkBlocks;
     static constexpr int kChunkOTs          = kChunkBlocks * 128;
     int64_t chunk_size() const override { return kChunkOTs; }
@@ -166,6 +221,21 @@ private:
     // parent's leftover_/mitccrh/prg). Defined in softspoken.cpp.
     SoftSpoken(OTExtension::CloneInit, const SoftSpoken& parent,
                IOChannel* new_io, SessionID lane_sid);
+
+    // Window ctor (used by clone_window): the clone ctor on the parent's
+    // channel, then the window's chunks and Δ. Defined in softspoken.cpp.
+    struct WindowInit {};
+    SoftSpoken(WindowInit, const SoftSpoken& parent, SessionID window_sid,
+               int min_bits);
+
+    // The first chunk this stream extends; it extends chunks
+    // [first_chunk_, n). 0 for a full stream, n - window_chunks(min_bits)
+    // for a window stream.
+    int first_chunk_ = 0;
+
+    void expect_full_delta_(const char* message) const override {
+        expecting(first_chunk_ == 0, message);
+    }
 
     uint64_t session_ = 0;
 

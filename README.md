@@ -353,6 +353,28 @@ COTs:
 Wider k pays off where bandwidth is scarce; *Performance* gives the
 speeds.
 
+**Window streams.** A protocol that needs only part of `Δ` per COT, for
+example one that checks MACs on a few dozen bits, can draw short COTs from a
+bootstrapped `SoftSpoken<k>`:
+
+```cpp
+SoftSpoken<8> ss(party, io.get());
+ss.rcot(buf, length);            // bootstraps the instance (full COTs)
+auto w = ss.clone_window(42);    // both parties, same point, same argument
+w->rcot(buf, length);            // correlated on bit 0 and >= 42 bits of Δ
+```
+
+A window stream extends only the widest chunks, the fewest that give at least
+the bits asked for, and its COTs are correlated under `Δ` on bit 0 and those
+chunks (`w->Delta`, `SoftSpoken<k>::window_mask(min_bits)`), zero on every
+other bit. It costs one correction bit per chunk but the first: for windows of
+41 or 42 bits, 5, 4, 3, 2 and 2 bits per COT at k = 8, 10, 12, 14 and 16. It
+shares the instance's trees and base OTs and runs on its channel, with its own
+session id, keystream and consistency check; both parties draw from the
+instance and the window stream in one order. A window COT must never be
+hashed into an OT, as the receiver lacks only the window's bits of its key:
+the chosen-message and random-OT wrappers refuse a window stream.
+
 **Session ids.** Every OT, OT extension and sVOLE has a session id, which
 separates its transcript from every other object's. By default an object's
 first use takes the channel's next id (emp-tool's
@@ -574,6 +596,7 @@ IKNP chosen semi       send=6415f8733f1cb26c recv=f3fa4b1ad3bf07cb
 SoftSpoken<2> semi     send=e1c9642ffbb6d226 recv=218228eff9ff6765
 SoftSpoken<8> semi     send=e1c9642ffbb6d226 recv=377cf9eca09bfb3f
 SoftSpoken<10> semi    send=e1c9642ffbb6d226 recv=fb3020ee9b4acb12
+SoftSpoken<8> window semi send=e1c9642ffbb6d226 recv=38326367d6f5d8e7
 Ferret(b9) semi        send=35ac627a64b7fcfc recv=a419ccc22dccfff7
 SilentFerret(b9) semi  send=35ac627a64b7fcfc recv=a419ccc22dccfff7
 Ferret(b9) seeded semi send=0e0576d68b6713c2 recv=2512b36d820ae5bc
@@ -588,6 +611,7 @@ IKNP chosen mali       send=6415f8733f1cb26c recv=e188f2b8998caab4
 SoftSpoken<2> mali     send=e1c9642ffbb6d226 recv=9e9625436ab65c87
 SoftSpoken<8> mali     send=e1c9642ffbb6d226 recv=c8cd32118751f1dd
 SoftSpoken<10> mali    send=e1c9642ffbb6d226 recv=99131c28b06c2c24
+SoftSpoken<8> window mali send=e1c9642ffbb6d226 recv=5eb4ece817bb0218
 Ferret(b9) mali        send=3796a2418c1d42c7 recv=0e981f414d995a2d
 SilentFerret(b9) mali  send=3796a2418c1d42c7 recv=0e981f414d995a2d
 Ferret(b9) seeded mali send=31850ac1e049ee45 recv=9030542739d7b0fd

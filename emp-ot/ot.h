@@ -96,12 +96,22 @@ protected:
 		(void)message;
 	}
 
+	// The chosen-message and random-OT wrappers below hash the COT strings,
+	// and the hash hides the message not chosen only when the receiver lacks
+	// all of Δ. A stream whose COTs are correlated on part of Δ only (a
+	// SoftSpoken window stream) overrides this to refuse them; the default
+	// accepts.
+	virtual void expect_full_delta_(const char* message) const {
+		(void)message;
+	}
+
 public:
 
 	void send(const block* data0, const block* data1, int64_t length) override {
 		expect_ot_args(length, data0, data1,
 		               "COT::send: invalid length or null buffer");
 		expect_role_(true, "COT::send: this extension is the receiver");
+		expect_full_delta_("COT::send: a window stream's COTs must not be hashed");
 		BlockVec data(length);
 		send_cot(data.data(), length);
 		block s;prg.random_block(&s, 1);
@@ -130,6 +140,7 @@ public:
 		expect_ot_args(length, data, r,
 		               "COT::recv: invalid length or null buffer");
 		expect_role_(false, "COT::recv: this extension is the sender");
+		expect_full_delta_("COT::recv: a window stream's COTs must not be hashed");
 		recv_cot(data, r, length);
 		block s;
 		io->recv_block(&s,1);
@@ -151,6 +162,7 @@ public:
 		expect_ot_args(length, data0, data1,
 		               "COT::send_rot: invalid length or null buffer");
 		expect_role_(true, "COT::send_rot: this extension is the receiver");
+		expect_full_delta_("COT::send_rot: a window stream's COTs must not be hashed");
 		send_cot(data0, length);
 		block s; prg.random_block(&s, 1);
 		io->send_block(&s,1);
@@ -176,6 +188,7 @@ public:
 		expect_ot_args(length, data, r,
 		               "COT::recv_rot: invalid length or null buffer");
 		expect_role_(false, "COT::recv_rot: this extension is the sender");
+		expect_full_delta_("COT::recv_rot: a window stream's COTs must not be hashed");
 		recv_cot(data, r, length);
 		block s;
 		io->recv_block(&s,1);
