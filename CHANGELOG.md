@@ -127,6 +127,16 @@ metadata is numeric (see the README's version guidance).
 
 ### Added
 
+- `SoftSpoken::clone_window(min_bits)`: a window stream of a bootstrapped
+  `SoftSpoken`, which extends only its widest chunks, the fewest that give at
+  least `min_bits` bits, and gives COTs correlated under `Δ` on bit 0 and
+  those chunks (`window_mask(min_bits)`) at one correction bit per chunk but
+  the first: 5, 4, 3, 2 and 2 bits per COT at k = 8, 10, 12, 14 and 16 for
+  windows of 41 or 42 bits. It shares the instance's trees and channel and
+  has its own session id, keystream and consistency check; its lanes extend
+  the same window. The chosen-message and random-OT wrappers refuse it, as a
+  window COT must not be hashed. `test/trace_hash.baseline` gains
+  `SoftSpoken<8> window` rows.
 - `SoftSpoken<k>` for k = 10, 12, 14 and 16. `Δ` splits into ⌈128/k⌉
   sub-VOLEs of even widths, k − 2 bits for the first (⌈128/k⌉·k − 128)/2 and
   k bits for the rest, so a COT costs 12, 10, 9 or 7 correction bits and 98,
