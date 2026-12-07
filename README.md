@@ -148,33 +148,41 @@ The other rows are with OpenSSL 3.0.2.
 
 Random COTs (`rcot`) with one thread per party, over two whole rounds of the
 `Ferret` parameter set: 33,251,328 COTs at the default `ferret_b12`
-(`SoftSpoken<8>` rounds down to whole chunks, 33,243,136), and 71,499,776 in
-the `ferret_b13` rows. `SilentFerret`'s parallel setup is off. `MOT/s` is the
-median of 9 runs; `bits/RCOT` counts the bytes in both directions, the
-one-time bootstrap included.
+(`SoftSpoken<k>` for k ≥ 8 rounds down to whole chunks, 33,243,136), and
+71,499,776 in the `ferret_b13` rows. `SilentFerret`'s parallel setup is off.
+`MOT/s` is the median of 9 runs; `bits/RCOT` counts the bytes in both
+directions, the one-time bootstrap included.
 
 | Protocol                      | Mode      | bits/RCOT | MOT/s |
 |-------------------------------|-----------|----------:|------:|
-| `IKNP`                        | semi      |       127 |    74 |
-| `IKNP`                        | malicious |       127 |    74 |
-| `SoftSpoken<2>`               | semi      |        63 |   148 |
-| `SoftSpoken<2>`               | malicious |        63 |   143 |
-| `SoftSpoken<4>`               | semi      |        31 |   292 |
-| `SoftSpoken<4>`               | malicious |        31 |   196 |
-| `SoftSpoken<8>`               | semi      |        15 |    78 |
-| `SoftSpoken<8>`               | malicious |        15 |    71 |
-| `Ferret`                      | semi      |      0.48 |   138 |
-| `Ferret`                      | malicious |      0.48 |   121 |
-| `SilentFerret`                | semi      |      0.48 |   126 |
-| `SilentFerret`                | malicious |      0.48 |   112 |
-| `Ferret` (`ferret_b13`)       | semi      |      0.27 |   144 |
-| `Ferret` (`ferret_b13`)       | malicious |      0.27 |   126 |
-| `SilentFerret` (`ferret_b13`) | semi      |      0.27 |   128 |
-| `SilentFerret` (`ferret_b13`) | malicious |      0.27 |   114 |
+| `IKNP`                        | semi      |       127 |    75 |
+| `IKNP`                        | malicious |       127 |    75 |
+| `SoftSpoken<2>`               | semi      |        63 |   150 |
+| `SoftSpoken<2>`               | malicious |        63 |   150 |
+| `SoftSpoken<4>`               | semi      |        31 |   301 |
+| `SoftSpoken<4>`               | malicious |        31 |   197 |
+| `SoftSpoken<8>`               | semi      |        15 |    69 |
+| `SoftSpoken<8>`               | malicious |        15 |    63 |
+| `SoftSpoken<10>`              | semi      |        12 |    27 |
+| `SoftSpoken<10>`              | malicious |        12 |    26 |
+| `SoftSpoken<12>`              | semi      |        10 |   8.9 |
+| `SoftSpoken<12>`              | malicious |        10 |   8.8 |
+| `SoftSpoken<14>`              | semi      |         9 |   3.8 |
+| `SoftSpoken<14>`              | malicious |         9 |   3.8 |
+| `SoftSpoken<16>`              | semi      |         7 |  0.63 |
+| `SoftSpoken<16>`              | malicious |         7 |  0.63 |
+| `Ferret`                      | semi      |      0.53 |   139 |
+| `Ferret`                      | malicious |      0.53 |   121 |
+| `SilentFerret`                | semi      |      0.53 |   128 |
+| `SilentFerret`                | malicious |      0.53 |   112 |
+| `Ferret` (`ferret_b13`)       | semi      |      0.29 |   142 |
+| `Ferret` (`ferret_b13`)       | malicious |      0.29 |   126 |
+| `SilentFerret` (`ferret_b13`) | semi      |      0.29 |   129 |
+| `SilentFerret` (`ferret_b13`) | malicious |      0.29 |   114 |
 
-- The `IKNP` rows and semi-honest `SoftSpoken<2>` and `SoftSpoken<4>` ran at
-  95–99% of the link rate, and malicious `SoftSpoken<2>` just below it; the
-  others were limited by the CPU.
+- The `IKNP` rows, both `SoftSpoken<2>` rows and semi-honest `SoftSpoken<4>`
+  ran at 98–100% of the link rate; the others were limited by the CPU, from
+  k = 10 on by `SoftSpoken`'s AES calls (*`SoftSpoken`'s k* below).
   [`docs/performance-tuning.md`](docs/performance-tuning.md) analyzes each
   and shows how to profile the SoftSpoken pipeline.
 - `IKNP` and `SoftSpoken<k>` send in one direction only: 127 and ⌈128/k⌉ − 1
