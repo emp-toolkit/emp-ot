@@ -13,7 +13,8 @@ SHA-256 digest per direction. The covered protocols are:
   last three at each of their parameter levels. The `AESOPOT` rows use
   a choice pattern that gives each 1-out-of-4 OT the choice p mod 4;
 - the OT extensions' `rcot`: `IKNP`, `SoftSpoken<2>`, `SoftSpoken<8>`,
-  `Ferret` and `SilentFerret`, the last two also with seeded choices;
+  `SoftSpoken<10>` (chunks of two widths), `Ferret` and `SilentFerret`, the
+  last two also with seeded choices;
 - chosen-message OT over `IKNP`;
 - both sVOLE flavors, `F2kVOLE` and `FpVOLE`.
 

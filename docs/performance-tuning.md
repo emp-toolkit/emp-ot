@@ -268,6 +268,10 @@ The *registry* is the list of knobs the tuner sweeps. All are LOCAL:
 - `sfvole_tile_k{2,4,8}`: the butterfly j-tile. Only k=8 is eligible for
   emission. k=2 and k=4 are swept and reported, never emitted (see the policy
   note below).
+- `sfvole_tile_wide`: the tile of the grouped butterfly, which runs every
+  sub-VOLE wider than 8 bits (`SoftSpoken<k>` for k ≥ 10). It is scored on
+  `SoftSpoken<12>`'s chunks and, kernel-dominated like k=8, eligible for
+  emission.
 - `cggm_tile`.
 - `lpn_batch_m`: candidates {16,32,64} only. They divide every production fold
   length and keep M·d word-aligned, which the invariance test enforces.
@@ -301,8 +305,9 @@ both directions:
   is T16.
 
 The policy: **the k=2 and k=4 tiles are swept and reported but never
-auto-emitted.** Only the k=8 tile is eligible for emission; it is
-kernel-dominated at 32 AES/OT and verified to transfer faithfully.
+auto-emitted.** Only the k=8 and wide tiles are eligible for emission; they
+are kernel-dominated, at 32 AES/OT and more, and the k=8 tile is verified to
+transfer faithfully.
 
 The forfeited wins are small and confined to fast links. `SoftSpoken<2>`
 moves ~8 B/OT and is bandwidth-bound on real networks; the measured cost of

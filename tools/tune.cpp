@@ -32,6 +32,7 @@
 // machine, and only then compile the library WITH the emitted overrides
 // (see tools/CMakeLists.txt tune-auto).
 #include "emp-ot/ot_extension/softspoken/sfvole_butterfly.h"
+#include "emp-ot/ot_extension/softspoken/softspoken.h"
 #include "emp-ot/ot_extension/ferret/ferret.h"   // AuthValueFerret (header-defined)
 #include "emp-ot/common/cggm.h"
 #include "emp-ot/common/lpn.h"
@@ -188,6 +189,40 @@ static Candidate sfvole_candidate(bool is_default) {
 			softspoken::sfvole_sender_butterfly<k, T>(
 			    leaves->data() + i * Q, key.get(), 0, bs,
 			    u->data(), planes->data() + (size_t)i * k * bs);
+	};
+	return c;
+}
+
+// Knob 1b: the tile of the grouped butterfly, which runs every sub-VOLE wider
+// than 8 bits, scored on SoftSpoken<12>'s chunks (two of 10 bits, nine of
+// 12) at their production chunk shape.
+template <int T>
+static Candidate sfvole_wide_candidate(bool is_default) {
+	constexpr int k = 12;
+	constexpr int n = softspoken::n_subvoles<k>();
+	const int64_t bs = emp::tuning::softspoken_chunk_blocks<k>();
+	const size_t n_leaves = size_t(softspoken::leaf_offset<k>(n));
+	auto leaves = make_shared<BlockVec>(n_leaves);
+	auto planes = make_shared<BlockVec>(size_t(128) * bs);
+	auto u      = make_shared<BlockVec>(bs);
+	PRG prg;
+	prg.random_block(leaves->data(), (int64_t)n_leaves);
+	auto key = make_shared<AES_KEY>();
+	AES_set_encrypt_key(makeBlock(0, 42), key.get());
+
+	Candidate c;
+	c.label = "T=" + to_string(T);
+	c.define = "#define EMP_TUNE_SFVOLE_TILE_WIDE " + to_string(T);
+	c.is_default = is_default;
+	c.units = 128.0 * bs;   // OTs per call
+	c.fn = [=]() {
+		for (int i = 0; i < n; ++i)
+			softspoken::with_width<k>(i, [&](auto w) {
+				softspoken::sfvole_sender_butterfly<decltype(w)::value, T>(
+				    leaves->data() + softspoken::leaf_offset<k>(i), key.get(),
+				    0, bs, u->data(),
+				    planes->data() + (size_t)softspoken::bit_offset<k>(i) * bs);
+			});
 	};
 	return c;
 }
@@ -398,6 +433,14 @@ int main(int argc, char** argv) {
 		                       sfvole_candidate<8, 16>(false),
 		                       sfvole_candidate<8, 32>(false)};
 		verdicts.push_back(sweep("sfvole_tile k=8 (ns/OT)", c));
+	}
+	{
+		// Wider sub-VOLEs are kernel-dominated as k = 8 is (and more so),
+		// so their tile is emitted the same way.
+		vector<Candidate> c = {sfvole_wide_candidate<8>(true),
+		                       sfvole_wide_candidate<16>(false),
+		                       sfvole_wide_candidate<32>(false)};
+		verdicts.push_back(sweep("sfvole_tile wide (ns/OT)", c));
 	}
 	{
 		// Joint cggm_tile x lpn_batch_m on the Ferret-shaped composite;

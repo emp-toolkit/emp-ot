@@ -152,9 +152,10 @@ protected:
     }
 
     // Flush cadence of an OT-receiver that streams each chunk's correction
-    // to the OT-sender (IKNP, SoftSpoken). Its next() reports the bytes it
-    // sent and flushes once tuning::ot_extension_stream_flush_bytes have
-    // accumulated; its end() flushes the rest and resets the count.
+    // to the OT-sender (IKNP, SoftSpoken up to k = 8). Its next() reports the
+    // bytes it sent and flushes once tuning::ot_extension_stream_flush_bytes
+    // have accumulated; its end() flushes the rest and resets the count. One
+    // that flushes every chunk itself calls stream_flushed_() instead.
     void stream_sent_(int64_t bytes) {
         stream_unflushed_ += bytes;
         if (stream_unflushed_ >= tuning::ot_extension_stream_flush_bytes) {

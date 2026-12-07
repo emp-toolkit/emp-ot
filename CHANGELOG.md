@@ -127,6 +127,18 @@ metadata is numeric (see the README's version guidance).
 
 ### Added
 
+- `SoftSpoken<k>` for k = 10, 12, 14 and 16. `Δ` splits into ⌈128/k⌉
+  sub-VOLEs of even widths, k − 2 bits for the first (⌈128/k⌉·k − 128)/2 and
+  k bits for the rest, so a COT costs 12, 10, 9 or 7 correction bits and 98,
+  304, 704 or 4,096 AES calls. Every chunk starts at an even bit, so
+  `AESOPOT`'s pairs stay two adjacent levels of one tree. Sub-VOLEs wider
+  than 8 bits run a grouped butterfly whose scratch does not grow with the
+  tree, with its own tile, `EMP_TUNE_SFVOLE_TILE_WIDE`, which the `tune`
+  target sweeps. Above k = 8 the COT receiver flushes each chunk's
+  corrections, so the sender works alongside it instead of waiting for
+  several chunks. Lanes share their parent's leaves instead of copying them.
+  k = 2, 4 and 8 are unchanged on the wire; `test/trace_hash.baseline`
+  gains `SoftSpoken<10>` rows.
 - `Ferret::set_choice_seed(choice_seed, lpn_seed)`, which `SilentFerret`
   inherits, for a receiver that needs one set of choice bits under several
   senders' Δs. Instances whose receivers hold one choice seed, and that share

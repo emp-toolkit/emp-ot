@@ -25,10 +25,13 @@ namespace emp {
  *
  * A malicious sender may give OT4 tables that do not split into two binary
  * tables, making a pair's outputs depend on both choice bits. In SoftSpoken's
- * bootstrap, one call of n k = 128 OTs with index i k + j for level j of tree
- * i, every pair is two adjacent levels of one tree (k = 2, 4 and 8, the ones
- * built, are even), the composition is exactly the SoftSpoken bootstrap of
- * AESOP's construction, and SoftSpoken's tree check accounts for such tables.
+ * bootstrap, one call of 128 OTs with index o_i + j for level j of tree i,
+ * where o_i is the first bit of tree i's chunk, every pair is two adjacent
+ * levels of one tree, as every chunk has an even width and starts at an even
+ * bit. At k = 2, 4, 8 and 16 every tree has depth k, and the composition is
+ * exactly the SoftSpoken bootstrap of AESOP's construction, which is given
+ * for trees of one even depth; at k = 10, 12 and 14 the trees have two even
+ * depths, k - 2 and k. SoftSpoken's tree check accounts for such tables.
  * Ferret bootstraps through a SoftSpoken<8>. IKNP's bootstrap is one call of
  * 127 OTs, one per column: there such a table makes the selective abort of
  * IKNP's check depend on two bits of Delta jointly. AESOPOT reports

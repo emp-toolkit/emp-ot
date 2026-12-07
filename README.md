@@ -177,7 +177,7 @@ one-time bootstrap included.
   others were limited by the CPU.
   [`docs/performance-tuning.md`](docs/performance-tuning.md) analyzes each
   and shows how to profile the SoftSpoken pipeline.
-- `IKNP` and `SoftSpoken<k>` send in one direction only: 127 and 128/k − 1
+- `IKNP` and `SoftSpoken<k>` send in one direction only: 127 and ⌈128/k⌉ − 1
   bits per RCOT.
 - `Ferret` and `SilentFerret` send the same corrections: 0.388 bits per RCOT
   in the steady state at `ferret_b12` and 0.209 at `ferret_b13`; the rest is
@@ -327,6 +327,23 @@ Ferret          ote4(party, io.get(), /*malicious=*/true,
 
 `Ferret`'s last argument, its LPN parameter set, is optional and defaults to
 `tuning::ferret_b12`; *LPN security* below lists the sets.
+
+**`SoftSpoken`'s k** trades computation for communication. `Δ` splits into
+⌈128/k⌉ chunks, each a small-field VOLE over a tree with one leaf per value
+of its bits. The chunks are k bits wide, or k − 2 bits for the first few
+when k does not divide 128, so every chunk starts at an even bit and
+`AESOPOT`'s pairs stay two adjacent levels of one tree. A COT costs one
+correction bit per chunk but the first, and one AES call per leaf and 128
+COTs:
+
+| k | 2 | 4 | 8 | 10 | 12 | 14 | 16 |
+|---|--:|--:|--:|--:|--:|--:|--:|
+| chunk widths | 64 × 2 | 32 × 4 | 16 × 8 | 8, 12 × 10 | 2 × 10, 9 × 12 | 6 × 12, 4 × 14 | 8 × 16 |
+| bits per COT | 63 | 31 | 15 | 12 | 10 | 9 | 7 |
+| AES calls per COT | 2 | 4 | 32 | 98 | 304 | 704 | 4,096 |
+
+Wider k pays off where bandwidth is scarce; *Performance* gives the
+speeds.
 
 **Session ids.** Every OT, OT extension and sVOLE has a session id, which
 separates its transcript from every other object's. By default an object's
@@ -548,6 +565,7 @@ IKNP semi              send=b57d9bc283454c18 recv=f0fe61f87a00a88f
 IKNP chosen semi       send=6415f8733f1cb26c recv=f3fa4b1ad3bf07cb
 SoftSpoken<2> semi     send=e1c9642ffbb6d226 recv=218228eff9ff6765
 SoftSpoken<8> semi     send=e1c9642ffbb6d226 recv=377cf9eca09bfb3f
+SoftSpoken<10> semi    send=e1c9642ffbb6d226 recv=fb3020ee9b4acb12
 Ferret(b9) semi        send=35ac627a64b7fcfc recv=a419ccc22dccfff7
 SilentFerret(b9) semi  send=35ac627a64b7fcfc recv=a419ccc22dccfff7
 Ferret(b9) seeded semi send=0e0576d68b6713c2 recv=2512b36d820ae5bc
@@ -561,6 +579,7 @@ IKNP mali              send=b57d9bc283454c18 recv=52755bd8f279cc60
 IKNP chosen mali       send=6415f8733f1cb26c recv=e188f2b8998caab4
 SoftSpoken<2> mali     send=e1c9642ffbb6d226 recv=9e9625436ab65c87
 SoftSpoken<8> mali     send=e1c9642ffbb6d226 recv=c8cd32118751f1dd
+SoftSpoken<10> mali    send=e1c9642ffbb6d226 recv=99131c28b06c2c24
 Ferret(b9) mali        send=3796a2418c1d42c7 recv=0e981f414d995a2d
 SilentFerret(b9) mali  send=3796a2418c1d42c7 recv=0e981f414d995a2d
 Ferret(b9) seeded mali send=31850ac1e049ee45 recv=9030542739d7b0fd

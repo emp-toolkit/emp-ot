@@ -1,24 +1,47 @@
-// SoftSpoken<k> RCOT throughput bench, k ∈ {2, 4, 8}, semi + malicious.
-// Reports MOT/s and B/COT per mode. Two-party via `run`. Default length is
-// sized for tighter RCOT-path timing under a release build.
+// SoftSpoken<k> RCOT throughput bench, every supported k, semi + malicious.
+// Two-party via `run`. Each row first bootstraps and draws one chunk (base
+// OTs, the trees and, in malicious mode, their check), reported as `setup`,
+// then times one begin / next / end session of whole chunks and reports
+// MOT/s and B/COT for it. Default length is sized for tighter timing under a
+// release build; a row at k > 8 runs 2^(k - 8) times fewer COTs, as each
+// costs about that much more PRG work, but at least one chunk.
 #include "bench/bench.h"
+#include <algorithm>
 using namespace std;
 
 template <int k>
 void run_k(NetIO* anchor, int party, int64_t length) {
+    const int64_t want = k > 8 ? (length >> (k - 8)) : length;
     auto bench = [&](const char* mode_name, bool malicious) {
         // Fiat-Shamir state belongs to the IOChannel. A fresh connection per
         // row keeps a malicious run from enabling transcript hashing for the
         // semi-honest row that follows it.
         auto io = anchor->make_sibling();
         SoftSpoken<k> ot(party, io.get(), malicious);
+        // Bootstrap with one chunk drawn through begin / next / end, so the
+        // timed session starts on a bootstrapped instance.
+        BlockVec warm(ot.chunk_size());
+        io->sync();
+        const uint64_t s0 = io->send_counter, r0 = io->recv_counter;
+        auto start = clock_start();
+        ot.begin();
+        ot.next(warm.data());
+        ot.end();
+        io->flush();
+        const double setup_us = time_from(start);
+        const uint64_t setup_s = io->send_counter - s0;
+        const uint64_t setup_r = io->recv_counter - r0;
+        const int64_t chunk = ot.chunk_size();
+        int64_t n = 0;
         uint64_t ds = 0, dr = 0;
-        double us = time_rcot<SoftSpoken<k>>(&ot, io.get(), party, length,
-                                             &ds, &dr);
+        double us = time_rcot_streaming<SoftSpoken<k>>(
+            &ot, io.get(), party, std::max(want, chunk), &n, &ds, &dr);
         cout << "SoftSpoken<" << k << "> " << mode_name << " RCOT\t"
-             << double(length) / us << " MOTps  "
-             << "send=" << double(ds) / length << " B/COT  "
-             << "recv=" << double(dr) / length << " B/COT" << endl;
+             << double(n) / us << " MOTps  "
+             << "send=" << double(ds) / n << " B/COT  "
+             << "recv=" << double(dr) / n << " B/COT  "
+             << "n=" << n << "  setup=" << setup_us / 1000 << " ms, "
+             << setup_s << " B sent, " << setup_r << " B received" << endl;
     };
     bench("semi", /*malicious=*/false);
     bench("mali", /*malicious=*/true);
@@ -51,6 +74,10 @@ int main(int argc, char** argv) {
     run_k<2>(anchor.get(), party, length);
     run_k<4>(anchor.get(), party, length);
     run_k<8>(anchor.get(), party, length);
+    run_k<10>(anchor.get(), party, length);
+    run_k<12>(anchor.get(), party, length);
+    run_k<14>(anchor.get(), party, length);
+    run_k<16>(anchor.get(), party, length);
 
     return 0;
 }
