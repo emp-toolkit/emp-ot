@@ -98,6 +98,12 @@ add_test_case(test_aesop_ot_kpke)
 add_test_case(test_aesop_ot4)
 add_test_case(test_aesop_ot)
 
+# SoftSpoken window streams (SoftSpoken::clone_window): the window relation and
+# its exact traffic at every k, a lane of a window stream, a parent left
+# unchanged, and a receiver whose corrections are changed on the wire.
+# Single-process, as test_aesop_ot.
+add_test_case(test_softspoken_window)
+
 # The independent Python references behind test/aesop_ot/aesop_ot_fixtures.h
 # recompute their fixture JSON at every level, and the header must match that
 # JSON. (test/aesop_ot/kpke_failure.py, the decryption-failure estimator, needs

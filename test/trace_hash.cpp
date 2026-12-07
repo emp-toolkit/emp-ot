@@ -82,6 +82,24 @@ static void run_rcot(NetIO* io, int party, int64_t length, Make make,
     delete[] b;
 }
 
+// A SoftSpoken window stream: the parent bootstraps and draws and checks a
+// 128-COT prefix, then a window stream of at least `min_bits` bits draws
+// `length` COTs, after which both close.
+template <int k>
+static void run_window_rcot(NetIO* io, int party, int64_t length, int min_bits,
+                            bool malicious) {
+    SoftSpoken<k> parent(party, io, malicious);
+    parent.set_sid(kTraceSid);
+    BlockVec prefix(128);
+    parent.begin();
+    parent.next_n(prefix.data(), 128);
+    parent.check();
+    auto window = parent.clone_window(min_bits);
+    BlockVec b(length);
+    window->rcot(b.data(), length);
+    parent.end();
+}
+
 // sVOLE runner: single-role run(). The caller may override the
 // carrier-provided default Δ on the holder before bootstrap.
 template <typename SVole, typename DeltaSetter>
@@ -283,6 +301,9 @@ int main(int argc, char** argv) {
                     return std::unique_ptr<SoftSpoken<10>>(
                         new SoftSpoken<10>(party, x, m));
                 }, mali);
+        });
+        measure(party, anchor.get(), "SoftSpoken<8> window " + mode, rcot_sf, [&](NetIO* io){
+            run_window_rcot<8>(io, party, rcot_len, /*min_bits=*/42, mali);
         });
         measure(party, anchor.get(), "Ferret(b9) " + mode, rcot_sf, [&](NetIO* io){
             run_rcot(io, party, ferret_len,
