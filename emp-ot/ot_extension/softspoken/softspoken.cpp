@@ -18,7 +18,7 @@
 // ===== Per-k chunk-size rationale =====
 //
 // kChunkBlocks (chunk_blocks_for<k>() in the header; values live in
-// tuning.h — 64 for k=2/4 and 128 for k=8, selected by
+// tuning.h — 64 for k = 2 and 4 and 128 from k = 8 on, selected by
 // per-arch sweeps; see tuning.h for the cache-pressure rationale).
 //
 // Ferret's bootstrap instantiates SoftSpoken<8, kChunkBlocks> with
@@ -37,9 +37,9 @@
 // PRG invocation.
 //
 // Per chunk:
-//   1. For every sub-VOLE i ∈ [0, n), sfvole_*_butterfly<k> writes
-//      this chunk's u_canonical / v_planes (OT-receiver side) or
-//      w_planes (OT-sender side).
+//   1. For every sub-VOLE i ∈ [0, n), sfvole_*_butterfly at its width
+//      w_i writes this chunk's u_canonical / v_planes (OT-receiver side)
+//      or w_planes (OT-sender side), w_i planes from plane o_i on.
 //   2. OT-receiver side batches the n-1 d_buf_i = u_canonical ⊕ u_i
 //      vectors into one io->send_block; OT-sender side reads them
 //      with io->recv_block and applies the per-bit XOR to w_planes_i.
@@ -61,7 +61,7 @@
 //       PPRF-receiver reconstructs s'_{α_i} (the 2λ check material,
 //       not the real leaf) from t̂ and the digest, verifying the
 //       commitment without learning leaves[α_i]. Bounds the per-sub-
-//       VOLE selective-abort leakage to affinesub(F_2^k) (Roy Prop.
+//       VOLE selective-abort leakage to affinesub(F_2^{w_i}) (Roy Prop.
 //       pprfcheckattack). Over AESOPOT, which runs base OTs 2p and 2p+1
 //       as one 1-out-of-4 OT, each two adjacent levels of a tree come
 //       from one table that a malicious PPRF-sender need not build from
@@ -96,18 +96,17 @@ SoftSpoken<k, kChunkBlocks>::SoftSpoken(int party, IOChannel* io_, bool maliciou
 
 // Clone ctor (see softspoken.h clone_lane). A FRESH object via the CloneInit
 // base ctor (no base OT, no Δ sample; all mutable streaming/COT state at its
-// default), then copy the parent's SHARED, checked material. The leaves are
-// frozen after the parent's bootstrap pprf_check rewrote them in place, so this
-// is a read-only snapshot; value-copying them decouples the clone's lifetime
-// from the parent for those fields (the caller still owns new_io).
+// default), then take the parent's SHARED, checked material. The leaves are
+// read-only once the parent's bootstrap pprf_check has rewritten them, so the
+// clone shares them; the shared pointer keeps them alive for as long as any
+// instance uses them (the caller still owns new_io).
 template <int k, int kChunkBlocks>
 SoftSpoken<k, kChunkBlocks>::SoftSpoken(OTExtension::CloneInit ci,
                               const SoftSpoken& parent,
                               IOChannel* new_io, SessionID lane_sid)
     : OTExtension(ci, parent.party, new_io, parent.malicious) {
     expecting(parent.setup_done, "clone_lane: parent not bootstrapped");
-    leaves_recv_ = parent.leaves_recv_;   // populated on the OT-sender role
-    leaves_send_ = parent.leaves_send_;   // populated on the OT-receiver role
+    leaves_ = parent.leaves_;
     for (int i = 0; i < n; ++i) alphas_[i] = parent.alphas_[i];
     this->Delta = parent.Delta;
     std::memcpy(this->delta_bool, parent.delta_bool, sizeof(this->delta_bool));
@@ -128,29 +127,33 @@ template <int k, int kChunkBlocks>
 void SoftSpoken<k, kChunkBlocks>::bootstrap_send_() {
     this->fix_sid_();
     const BootstrapKeys keys = bootstrap_keys_();
-    // Δ = α_0 + α_1·X + … + α_{n-1}·X^{n-1} over F_{2^k}: α_i is the
-    // i-th k-bit slice of Δ (bit m of α_i = delta_bool[i*k + m]). α_i is
-    // the sub-VOLE field element; the butterfly indexes leaves[x] by it.
+    // α_i is chunk i's slice of Δ: w_i bits from bit o_i on (bit m of α_i =
+    // delta_bool[o_i + m]), with w_i = width<k>(i) and o_i = bit_offset<k>(i).
+    // α_i is the sub-VOLE's field element in F_{2^{w_i}}; the butterfly
+    // indexes leaves[x] by it.
     //
     // The split-layout cGGM stores the leaf for path p at index
     // bit_reverse(p), so a path-p puncture holes storage slot
     // bit_reverse(p). We want the hole at storage slot α_i (so storage
     // index == field element and the butterfly needs no reordering), so
     // we drive the tree with path = bit_reverse(α_i). The base-OT choice
-    // for level j (instance j-1, MSB-first) is then 1 − (path bit at
-    // level j) = !bit_{j-1}(α_i). AESOPOT relies on this layout: with k
-    // even, base OTs 2p and 2p+1 are two adjacent levels of one tree.
-    const int total = n * k;     // == 128
+    // for level j (instance o_i + j-1, MSB-first) is then 1 − (path bit at
+    // level j) = !bit_{j-1}(α_i). AESOPOT relies on this layout: every w_i
+    // and o_i is even, so base OTs 2p and 2p+1 are two adjacent levels of
+    // one tree.
+    const int total = 128;
     // unsigned char (not bool) so .data() is contiguous one-byte-each
     // storage; the OT::recv signature still expects bool* so we
     // reinterpret_cast at the call boundary.
     default_init_vector<unsigned char> choices(total);
     for (int i = 0; i < n; ++i) {
+        const int w = softspoken::width<k>(i);
+        const int o = softspoken::bit_offset<k>(i);
         int alpha = 0;
-        for (int m = 0; m < k; ++m)
-            if (delta_bool[i*k + m]) alpha |= 1 << m;
-        for (int j = 1; j <= k; ++j)
-            choices[i*k + (j-1)] = !((alpha >> (j - 1)) & 1);
+        for (int m = 0; m < w; ++m)
+            if (delta_bool[o + m]) alpha |= 1 << m;
+        for (int j = 1; j <= w; ++j)
+            choices[o + (j-1)] = !((alpha >> (j - 1)) & 1);
         alphas_[i] = alpha;
     }
 
@@ -161,16 +164,41 @@ void SoftSpoken<k, kChunkBlocks>::bootstrap_send_() {
     // Reconstruct each sub-VOLE's punctured GGM tree under path =
     // bit_reverse(α_i); cggm::eval_receiver then fills leaves[x] for
     // x != α_i and pins leaves[α_i] (storage == field element) to zero.
-    leaves_recv_.resize(static_cast<size_t>(n) * Q);
+    BlockVec leaves(static_cast<size_t>(softspoken::leaf_offset<k>(n)));
     block K_recv[k];
     for (int i = 0; i < n; ++i) {
-        for (int j = 0; j < k; ++j) K_recv[j] = received[i * k + j];
-        cggm::eval_receiver(k, (int)cggm::bit_reverse((uint32_t)alphas_[i], k),
-                            K_recv, &leaves_recv_[i * Q],
+        const int w = softspoken::width<k>(i);
+        const int o = softspoken::bit_offset<k>(i);
+        for (int j = 0; j < w; ++j) K_recv[j] = received[o + j];
+        cggm::eval_receiver(w, (int)cggm::bit_reverse((uint32_t)alphas_[i], w),
+                            K_recv, &leaves[softspoken::leaf_offset<k>(i)],
                             keys.trees.key(0, (uint64_t)i));
     }
 
-    if (malicious) pprf_check_recv(keys.pprf_check);
+    if (malicious) pprf_check_recv(keys.pprf_check, leaves);
+
+    // Store tree i permuted by α_i, leaf α_i ⊕ y at index y, so that every
+    // chunk's butterfly reads its leaves in one fixed order whatever Δ is
+    // (sfvole_receiver_butterfly). XOR with α_i is one swap of the two halves
+    // of every pair (y, y ⊕ 2^b) for each set bit b; each swap is masked, so
+    // the stores and their order do not depend on α_i either. The punctured
+    // leaf, zero, moves to index 0.
+    for (int i = 0; i < n; ++i) {
+        block* tree = &leaves[softspoken::leaf_offset<k>(i)];
+        const int w = softspoken::width<k>(i);
+        for (int b = 0; b < w; ++b) {
+            const uint64_t m = uint64_t{0} - uint64_t((alphas_[i] >> b) & 1);
+            const block mask = makeBlock(m, m);
+            const int64_t step = int64_t{1} << b;
+            for (int64_t y = 0; y < (int64_t{1} << w); ++y) {
+                if (y & step) continue;
+                const block t = (tree[y] ^ tree[y | step]) & mask;
+                tree[y] = tree[y] ^ t;
+                tree[y | step] = tree[y | step] ^ t;
+            }
+        }
+    }
+    leaves_ = std::make_shared<const BlockVec>(std::move(leaves));
 
     setup_done = true;
     // OT-sender is the FS send_first side (convention shared across
@@ -190,11 +218,13 @@ void SoftSpoken<k, kChunkBlocks>::bootstrap_recv_() {
     // correlation, paper §2.2). The trees are this side's secret: the
     // leaves, and so the corrections and the choice bits, follow from
     // them, so they must be fresh for every instance.
-    leaves_send_.resize(static_cast<size_t>(n) * Q);
-    const int total = n * k;
+    BlockVec leaves(static_cast<size_t>(softspoken::leaf_offset<k>(n)));
+    const int total = 128;
     BlockVec K0(total), K1(total);
-    block K0_buf[k], K1_buf[k];
+    block K0_buf[k];
     for (int i = 0; i < n; ++i) {
+        const int w = softspoken::width<k>(i);
+        const int o = softspoken::bit_offset<k>(i);
         block Delta, root;
         this->prg.random_block(&Delta, 1);
         this->prg.random_block(&root, 1);
@@ -202,17 +232,18 @@ void SoftSpoken<k, kChunkBlocks>::bootstrap_recv_() {
         // at index bit_reverse(p)); the sub-VOLE sender has no puncture and
         // its butterfly reads leaves[x] as field element x, matching the
         // receiver's storage==field-element convention (see bootstrap_send_).
-        cggm::build_sender(k, Delta, root, &leaves_send_[i * Q], K0_buf,
+        cggm::build_sender(w, Delta, root,
+                           &leaves[softspoken::leaf_offset<k>(i)], K0_buf,
                            keys.trees.key(0, (uint64_t)i));
-        for (int h = 0; h < k; ++h) K1_buf[h] = K0_buf[h] ^ Delta;
-        for (int j = 0; j < k; ++j) {
-            K0[i * k + j] = K0_buf[j];
-            K1[i * k + j] = K1_buf[j];
+        for (int j = 0; j < w; ++j) {
+            K0[o + j] = K0_buf[j];
+            K1[o + j] = K0_buf[j] ^ Delta;
         }
     }
     base_ot->send(K0.data(), K1.data(), total);
 
-    if (malicious) pprf_check_send(keys.pprf_check);
+    if (malicious) pprf_check_send(keys.pprf_check, leaves);
+    leaves_ = std::make_shared<const BlockVec>(std::move(leaves));
 
     setup_done = true;
     if (malicious && !this->io->fs_enabled())
@@ -241,7 +272,7 @@ void SoftSpoken<k, kChunkBlocks>::bootstrap_recv_() {
 //
 // The PPRF-Receiver expands every y ≠ α_i identically, accumulates
 // the same XOR, reconstructs s'_{α_i} = t̂_i ⊕ ⊕_{y≠α_i} (exp[1],
-// exp[2]), feeds the resulting Q × 2-block vector through its own
+// exp[2]), feeds the resulting 2^{w_i} × 2-block vector through its own
 // rolling SHA-256, and compares.
 //
 // check_K is this instance's own key, a child of its session id
@@ -251,7 +282,8 @@ void SoftSpoken<k, kChunkBlocks>::bootstrap_recv_() {
 // it reaches this instance's n trees only.
 
 template <int k, int kChunkBlocks>
-void SoftSpoken<k, kChunkBlocks>::pprf_check_send(block check_key) {
+void SoftSpoken<k, kChunkBlocks>::pprf_check_send(block check_key,
+                                                  BlockVec& leaves) {
     constexpr int kHashSize = Hash::DIGEST_SIZE;  // 32 B
 
     AES_KEY check_K;
@@ -263,9 +295,10 @@ void SoftSpoken<k, kChunkBlocks>::pprf_check_send(block check_key) {
     Hash hash;
 
     for (int i = 0; i < n; ++i) {
-        block* leaves_i = &leaves_send_[(size_t)i * Q];
+        block* leaves_i = &leaves[softspoken::leaf_offset<k>(i)];
+        const int q = 1 << softspoken::width<k>(i);
         block tx = zero_block, ty = zero_block;
-        for (int y = 0; y < Q; ++y) {
+        for (int y = 0; y < q; ++y) {
             block exp[3];
             emp::aes_ctr_fill_dm<3>(exp, /*counter=*/0, &check_K, leaves_i[y]);
             leaves_i[y] = exp[0];          // real leaf for sfvole downstream
@@ -286,7 +319,8 @@ void SoftSpoken<k, kChunkBlocks>::pprf_check_send(block check_key) {
 }
 
 template <int k, int kChunkBlocks>
-void SoftSpoken<k, kChunkBlocks>::pprf_check_recv(block check_key) {
+void SoftSpoken<k, kChunkBlocks>::pprf_check_recv(block check_key,
+                                                  BlockVec& leaves) {
     constexpr int kHashSize = Hash::DIGEST_SIZE;
 
     AES_KEY check_K;
@@ -302,13 +336,14 @@ void SoftSpoken<k, kChunkBlocks>::pprf_check_recv(block check_key) {
     // Per-tree scratch for s'_y values; we need a second pass per tree
     // to feed the global hash in (i, y) order, since s'_{α_i} only
     // becomes known after XOR-accumulating the rest.
-    BlockVec s_buf(static_cast<size_t>(Q) * 2);
+    BlockVec s_buf(static_cast<size_t>(1 << k) * 2);
 
     for (int i = 0; i < n; ++i) {
-        block* leaves_i = &leaves_recv_[(size_t)i * Q];
+        block* leaves_i = &leaves[softspoken::leaf_offset<k>(i)];
+        const int q = 1 << softspoken::width<k>(i);
         block tx = zero_block, ty = zero_block;
-        for (int y = 0; y < Q; ++y) {
-            if (y == alphas_[i]) continue;     // leaves_recv_[α] = zero_block, pinned
+        for (int y = 0; y < q; ++y) {
+            if (y == alphas_[i]) continue;     // leaves[α] = zero_block, pinned
             block exp[3];
             emp::aes_ctr_fill_dm<3>(exp, /*counter=*/0, &check_K, leaves_i[y]);
             leaves_i[y] = exp[0];              // real leaf for sfvole downstream
@@ -319,11 +354,11 @@ void SoftSpoken<k, kChunkBlocks>::pprf_check_recv(block check_key) {
         }
         // Reconstructed s'_{α_i}. Receiver learns this 2λ value, but
         // PRG' security keeps the real leaf PRG'_1(cGGM_leaf_{α_i})
-        // hidden — leaves_recv_[α_i] stays zero_block.
+        // hidden — leaves[α_i] stays zero_block.
         s_buf[(size_t)alphas_[i] * 2]     = t_buf[(size_t)i * 2]     ^ tx;
         s_buf[(size_t)alphas_[i] * 2 + 1] = t_buf[(size_t)i * 2 + 1] ^ ty;
 
-        hash.put(s_buf.data(), Q * 2 * sizeof(block));
+        hash.put(s_buf.data(), q * 2 * sizeof(block));
     }
 
     unsigned char our_digest[kHashSize];
@@ -364,12 +399,12 @@ void SoftSpoken<k, kChunkBlocks>::pprf_check_recv(block check_key) {
 //     convention is applied to the same chunk-local slice.
 //
 // Memory: the dominant inner-loop scratch is `planes_chunk_` of
-// n*k*kChunkBlocks = 128*kChunkBlocks blocks; tuning.h sizes kChunkBlocks
+// 128*kChunkBlocks blocks (one per plane and bpr-block); tuning.h sizes kChunkBlocks
 // to keep it cache-resident while amortizing per-chunk setup.
 
 template <int k, int kChunkBlocks>
 void SoftSpoken<k, kChunkBlocks>::ensure_chunk_scratch_() {
-    // n*k = 128 always (static_assert in n_subvoles<k>).
+    // The chunks cover the 128 planes (static_assert in the class).
     if (planes_chunk_.size() < static_cast<size_t>(128) * kChunkBlocks)
         planes_chunk_.resize(static_cast<size_t>(128) * kChunkBlocks);
     if constexpr (n > 1) {
@@ -469,11 +504,14 @@ void SoftSpoken<k, kChunkBlocks>::send_chunk_pipeline(block* out, int64_t bs) {
     // Compute every sub-VOLE's contribution to this chunk's w_planes.
     {
         EMP_SS_PHASE(send, butterfly);
+        const block* leaves = leaves_->data();
         for (int i = 0; i < n; ++i) {
-            block* w_i = w_planes_chunk + i * k * bs;
-            softspoken::sfvole_receiver_butterfly<k>(
-                alphas_[i], &leaves_recv_[i * Q],
-                &session_K, b0, bs, w_i);
+            block* w_i = w_planes_chunk + softspoken::bit_offset<k>(i) * bs;
+            const block* leaves_i = leaves + softspoken::leaf_offset<k>(i);
+            softspoken::with_width<k>(i, [&](auto w) {
+                softspoken::sfvole_receiver_butterfly<decltype(w)::value>(
+                    leaves_i, &session_K, b0, bs, w_i);
+            });
         }
     }
 
@@ -490,14 +528,19 @@ void SoftSpoken<k, kChunkBlocks>::send_chunk_pipeline(block* out, int64_t bs) {
         // the same challenges.
         EMP_SS_PHASE(send, derand);
         for (int i = 1; i < n; ++i) {
-            block* w_i = w_planes_chunk + i * k * bs;
+            block* w_i = w_planes_chunk + softspoken::bit_offset<k>(i) * bs;
             const block* d_i = d_bufs + (i - 1) * bs;
             // Sub-space VOLE derandomization: for each set bit b of
             // alpha_i, XOR d_i into plane b. Mirrors the sender's
-            // d_i = u_canonical ^ u_temp_i contribution.
-            for (int b = 0; b < k; ++b) {
-                if ((alphas_[i] >> b) & 1)
-                    xorBlocksTo_arr(w_i + b * bs, d_i, bs);
+            // d_i = u_canonical ^ u_temp_i contribution. Masked, not
+            // branched, so the work does not depend on alpha_i.
+            for (int b = 0; b < softspoken::width<k>(i); ++b) {
+                const uint64_t m =
+                    uint64_t{0} - uint64_t((alphas_[i] >> b) & 1);
+                const block mask = makeBlock(m, m);
+                block* plane = w_i + b * bs;
+                for (int64_t j = 0; j < bs; ++j)
+                    plane[j] = plane[j] ^ (d_i[j] & mask);
             }
         }
     }
@@ -542,7 +585,8 @@ void SoftSpoken<k, kChunkBlocks>::recv_end_() {
     if (malicious) {
         // Mirror the sender's sacrificial chunk at bs=1, then send Ũ and
         // the digest. Must run before the io->flush() below so the check
-        // bytes go out in the same flush.
+        // bytes go out with the sacrificial chunk's corrections (above
+        // k = 8 those are flushed on their own just before).
         block scratch[128];
         recv_chunk_pipeline(scratch, /*bs=*/1);
         plane_check_.send(this->io, this->sid.value());
@@ -587,19 +631,20 @@ void SoftSpoken<k, kChunkBlocks>::recv_chunk_pipeline(block* out, int64_t bs) {
     // needed).
     {
         EMP_SS_PHASE(recv, butterfly);
-        {
-            block* v_0 = v_planes_chunk + 0 * k * bs;
-            softspoken::sfvole_sender_butterfly<k>(
-                &leaves_send_[0 * Q], &session_K, b0, bs,
-                u_canonical, v_0);
-        }
+        const block* leaves = leaves_->data();
+        softspoken::with_width<k>(0, [&](auto w) {
+            softspoken::sfvole_sender_butterfly<decltype(w)::value>(
+                leaves, &session_K, b0, bs, u_canonical, v_planes_chunk);
+        });
 
         // For i ≥ 1: produce u_temp and v_i, then d_buf_i = u_canonical ⊕ u_temp.
         for (int i = 1; i < n; ++i) {
-            block* v_i = v_planes_chunk + i * k * bs;
-            softspoken::sfvole_sender_butterfly<k>(
-                &leaves_send_[i * Q], &session_K, b0, bs,
-                u_temp, v_i);
+            block* v_i = v_planes_chunk + softspoken::bit_offset<k>(i) * bs;
+            const block* leaves_i = leaves + softspoken::leaf_offset<k>(i);
+            softspoken::with_width<k>(i, [&](auto w) {
+                softspoken::sfvole_sender_butterfly<decltype(w)::value>(
+                    leaves_i, &session_K, b0, bs, u_temp, v_i);
+            });
             block* d_i = d_bufs + (i - 1) * bs;
             xorBlocks_arr(d_i, u_canonical, u_temp, bs);
         }
@@ -613,7 +658,16 @@ void SoftSpoken<k, kChunkBlocks>::recv_chunk_pipeline(block* out, int64_t bs) {
         // so both sides' PlaneCheck::fold draws the same challenges.
         EMP_SS_PHASE(recv, io);
         this->io->send_block(d_bufs, total_d_blocks);
-        this->stream_sent_(total_d_blocks * (int64_t)sizeof(block));
+        // Above k = 8 a chunk takes many PRG blocks per byte it sends, so
+        // the byte cadence of stream_sent_ would hold several chunks back
+        // while the peer, which needs them to go on, idles. Flush every
+        // chunk there instead.
+        if constexpr (k > 8) {
+            this->io->flush();
+            this->stream_flushed_();
+        } else {
+            this->stream_sent_(total_d_blocks * (int64_t)sizeof(block));
+        }
     }
 
     {
@@ -641,6 +695,10 @@ void SoftSpoken<k, kChunkBlocks>::recv_chunk_pipeline(block* out, int64_t bs) {
 template class SoftSpoken<2>;
 template class SoftSpoken<4>;
 template class SoftSpoken<8>;
+template class SoftSpoken<10>;
+template class SoftSpoken<12>;
+template class SoftSpoken<14>;
+template class SoftSpoken<16>;
 // Bootstrap-sized chunk variant for Ferret::bootstrap_.
 template class SoftSpoken<8, emp::tuning::softspoken_ferret_bootstrap_chunk_blocks>;
 

@@ -113,9 +113,11 @@ int main(int argc, char** argv) {
         test_assembled<4>(party, 4, mal, total);
         test_assembled<8>(party, 2, mal, total);
         test_assembled<8>(party, 4, mal, total);
+        test_assembled<10>(party, 2, mal, total);   // two chunk widths
     }
     test_domain_sep<4>(party, (int64_t{1} << 11) + 7);
     test_domain_sep<8>(party, (int64_t{1} << 11) + 7);
+    test_domain_sep<10>(party, (int64_t{1} << 11) + 7);
 
     if (party == ALICE) cout << "\nclone_lane: all tests passed." << endl;
     return 0;

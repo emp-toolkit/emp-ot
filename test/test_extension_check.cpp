@@ -9,7 +9,8 @@
 //     retained-tail property;
 //   * validate every returned RCOT after the ordinary final end().
 //
-// SoftSpoken<8> additionally runs with BMM as its base OT.
+// SoftSpoken<8> additionally runs with BMM as its base OT, and SoftSpoken<10>
+// covers chunks of two widths.
 
 #include "emp-ot/emp-ot.h"
 #include "test/test.h"
@@ -158,6 +159,10 @@ int main(int argc, char** argv) {
         return std::unique_ptr<OTExtension>(new SoftSpoken<8>(
             party, io, /*malicious=*/true, std::make_unique<BMMFrodo640>(io)));
     }, (SoftSpoken<8>::n - 1) * 2 * static_cast<int64_t>(sizeof(block)));
+    with_sibling(party, anchor.get(), "SoftSpoken<10>", [&](IOChannel* io) {
+        return std::unique_ptr<OTExtension>(
+            new SoftSpoken<10>(party, io, /*malicious=*/true));
+    }, (SoftSpoken<10>::n - 1) * 2 * static_cast<int64_t>(sizeof(block)));
     with_sibling(party, anchor.get(), "Ferret(b9)", [&](IOChannel* io) {
         return std::unique_ptr<OTExtension>(
             new Ferret(party, io, /*malicious=*/true, nullptr,

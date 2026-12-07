@@ -97,10 +97,10 @@ static void run_row(CCRH& ccrh, block* raw_in, block* raw_out,
 }
 
 int main() {
-    // Depths probed: ferret production is d=9..13 (default 12); smaller depths cover
-    // softspoken (k ∈ {2, 4, 8}, but d ≤ 8 has too few leaves to dwarf
-    // build/loop overhead — start at d=8) and a long-tail check at d=14.
-    const int depths[] = {8, 10, 12, 13, 14};
+    // Depths probed: ferret production is d=9..13 (default 12); softspoken's
+    // trees are its chunk widths, 2 to 16 (d < 8 has too few leaves to dwarf
+    // build/loop overhead — start at d=8), up to d=16.
+    const int depths[] = {8, 10, 12, 13, 14, 16};
     constexpr int n_depths = sizeof(depths) / sizeof(depths[0]);
 
     // Pre-allocate the largest leaves buffer (deepest depth) once.

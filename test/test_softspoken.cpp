@@ -1,4 +1,5 @@
-// SoftSpoken<k> RCOT correctness test, k ∈ {2, 4, 8}, semi + malicious, then
+// SoftSpoken<k> RCOT correctness test, every supported k (2, 4, 8, 10, 12,
+// 14, 16; at 10, 12 and 14 the chunks have two widths), semi + malicious, then
 // COT's chosen-message and random-OT wrappers on a malicious SoftSpoken<2>.
 // Two-party via `run` (loopback). Small fixed length so CI stays fast; the
 // generated RCOT outputs are asserted via check_rcot.
@@ -31,6 +32,13 @@ int main(int argc, char** argv) {
     run_k<2>(io.get(), party, length);
     run_k<4>(io.get(), party, length);
     run_k<8>(io.get(), party, length);
+    run_k<10>(io.get(), party, length);
+    run_k<12>(io.get(), party, length);
+#ifdef NDEBUG
+    // The widest trees take long unoptimized; Debug builds skip them.
+    run_k<14>(io.get(), party, length);
+    run_k<16>(io.get(), party, length);
+#endif
     cout << endl;
     {
         auto ot = std::make_unique<SoftSpoken<2>>(party, io.get(), /*malicious=*/true);

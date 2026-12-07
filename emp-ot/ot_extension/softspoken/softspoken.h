@@ -10,19 +10,78 @@
 #include <cstdint>
 #include <cstring>
 #include <memory>
+#include <type_traits>
 
 namespace emp { namespace softspoken {
 
-// Conv: F_2-linear bit packing between F_{2^k}^n and F_{2^128}. Bulk
-// direction is one sse_trans_n128 of the plane buffer (see
-// softspoken.cpp); the scalar inverse (Δ → n α_i bytes) is inlined
-// at bootstrap_send_'s single use site.
+// Conv: F_2-linear bit packing between the chunks' fields F_{2^{w_i}} and
+// F_{2^128}. Bulk direction is one sse_trans_n128 of the plane buffer (see
+// softspoken.cpp); the scalar inverse (Δ → the n slices α_i) is inlined at
+// bootstrap_send_'s single use site.
+
+// The chunk profile of SoftSpoken<k>. Δ splits into n = ceil(128 / k)
+// sub-VOLEs, one per chunk of consecutive bits. The widths are even and as
+// equal as possible: the first n_narrow<k>() chunks are k - 2 bits wide and
+// the others k bits. A chunk of w bits costs 2^w PRG blocks per 128 COTs, so
+// equal widths do the least work for a given n. Even widths keep every
+// chunk's first bit even, so a base OT that runs OTs 2p and 2p + 1 as one OT
+// (AESOPOT) always gets two adjacent levels of one tree. For k in {2, 4, 8,
+// 16}, k divides 128 and every chunk is k bits wide.
+template <int k>
+constexpr bool supported_k() {
+    return k == 2 || k == 4 || k == 8 || k == 10 || k == 12 || k == 14 ||
+           k == 16;
+}
 
 template <int k>
 constexpr int n_subvoles() {
-    static_assert(k >= 1 && k <= 8 && (128 % k) == 0,
-                  "softspoken: k must be in {1, 2, 4, 8} so n*k == 128");
-    return 128 / k;
+    static_assert(supported_k<k>(),
+                  "softspoken: k must be 2, 4, 8, 10, 12, 14 or 16");
+    return (128 + k - 1) / k;
+}
+
+// Number of chunks k - 2 bits wide; they come first.
+template <int k>
+constexpr int n_narrow() {
+    return (n_subvoles<k>() * k - 128) / 2;
+}
+
+// Width of chunk i.
+template <int k>
+constexpr int width(int i) {
+    return i < n_narrow<k>() ? k - 2 : k;
+}
+
+// First bit of chunk i in Δ, which is also its first plane in a chunk's
+// plane buffer. bit_offset<k>(n_subvoles<k>()) is 128.
+template <int k>
+constexpr int bit_offset(int i) {
+    return i < n_narrow<k>()
+               ? i * (k - 2)
+               : n_narrow<k>() * (k - 2) + (i - n_narrow<k>()) * k;
+}
+
+// First leaf of chunk i's tree in the trees' concatenated leaves; the total
+// at i = n_subvoles<k>().
+template <int k>
+constexpr int64_t leaf_offset(int i) {
+    return i < n_narrow<k>()
+               ? int64_t{i} << (k - 2)
+               : (int64_t{n_narrow<k>()} << (k - 2)) +
+                     (int64_t{i - n_narrow<k>()} << k);
+}
+
+// Call f with chunk i's width as a compile-time constant
+// (std::integral_constant); a profile has at most two widths.
+template <int k, class F>
+inline void with_width(int i, F&& f) {
+    if constexpr (n_narrow<k>() > 0) {
+        if (i < n_narrow<k>()) {
+            f(std::integral_constant<int, k - 2>{});
+            return;
+        }
+    }
+    f(std::integral_constant<int, k>{});
 }
 
 // Maximum chunk size (in bpr-blocks) the streaming pipeline emits.
@@ -41,17 +100,19 @@ namespace emp {
 // SoftSpoken OT Extension — RandomCOT subclass.
 // [REF] L. Roy, "SoftSpoken" (Crypto '22, eprint 2022/192).
 //
-// Templated on k = F_{2^k} sub-field exponent (k ∈ {2, 4, 8}). Larger k
-// = less bandwidth (~κ/k B/COT) but more compute (~2^k/k AES blocks
-// /COT). Pre-instantiated for k in {2, 4, 8} in softspoken.cpp.
+// Templated on k, the width of the widest sub-VOLE: k ∈ {2, 4, 8, 10, 12, 14,
+// 16}, with the chunk profile above. A COT costs n - 1 correction bits for
+// n = ceil(128 / k) sub-VOLEs, and sum_i 2^{w_i} / 128 PRG blocks, at most
+// about 2^k / k. Larger k sends less and computes more. Pre-instantiated for
+// every supported k in softspoken.cpp.
 //
 // Pipeline + malicious-mode design lives in softspoken.cpp.
 template <int k, int kChunkBlocks = softspoken::chunk_blocks_for<k>()>
 class SoftSpoken : public OTExtension {
-    static_assert(k >= 1 && k <= 8, "SoftSpoken supports k in [1, 8]");
 public:
     static constexpr int n = softspoken::n_subvoles<k>();
-    static constexpr int Q = 1 << k;
+    static_assert(softspoken::bit_offset<k>(n) == 128,
+                  "softspoken: the chunks must cover the 128 bits of Delta");
 
     // The base OT is DefaultBaseOT (base_ot_select.h) unless another is
     // passed as the fourth ctor arg.
@@ -117,12 +178,16 @@ private:
                    .absorb(s).squeeze_block();
     }
 
-    // COT-Sender (= VOLE-Receiver / PPRF-Receiver) state.
+    // COT-Sender (= VOLE-Receiver / PPRF-Receiver) state: chunk i's slice of
+    // Δ, the point at which its tree is punctured.
     int alphas_[n] = {0};
-    BlockVec leaves_recv_;          // n * Q blocks; punctured at alphas_[i]
 
-    // COT-Receiver (= VOLE-Sender / PPRF-Sender) state.
-    BlockVec leaves_send_;          // n * Q blocks; full GGM tree
+    // The n trees' leaves, tree i at softspoken::leaf_offset<k>(i): whole on
+    // the COT-receiver; on the COT-sender punctured at alphas_[i] and stored
+    // permuted by it (leaf alphas_[i] ⊕ y at index y, the punctured one at
+    // 0). The bootstrap builds them and its tree check rewrites them; after
+    // that they are read-only and shared with every clone.
+    std::shared_ptr<const BlockVec> leaves_;
 
     // Streaming session state.
     uint64_t cur_send_session_ = 0;
@@ -132,7 +197,7 @@ private:
 
     // Per-chunk scratch (lazily resized on first _next; reused across
     // chunks within and across sessions).
-    BlockVec planes_chunk_;         // n * k * kChunkBlocks blocks
+    BlockVec planes_chunk_;         // 128 * kChunkBlocks blocks
     BlockVec d_bufs_chunk_;         // (n - 1) * kChunkBlocks blocks
 
     // Malicious-mode subspace-VOLE consistency check (plane_check.h).
@@ -157,9 +222,10 @@ private:
         return keys;
     }
 
-    // Malicious-mode PPRF check (Roy '22 Fig. protpprfconsistency).
-    void pprf_check_send(block check_key);
-    void pprf_check_recv(block check_key);
+    // Malicious-mode PPRF check (Roy '22 Fig. protpprfconsistency). It
+    // rewrites the leaves in place.
+    void pprf_check_send(block check_key, BlockVec& leaves);
+    void pprf_check_recv(block check_key, BlockVec& leaves);
     // Per-chunk pipeline at arbitrary bs (1..kChunkBlocks). Called with
     // bs=kChunkBlocks from {send,recv}_next_, bs=1 from the sacrificial
     // chunk in {send,recv}_end_, and the rounded-up tail from
@@ -184,6 +250,10 @@ private:
 extern template class SoftSpoken<2>;
 extern template class SoftSpoken<4>;
 extern template class SoftSpoken<8>;
+extern template class SoftSpoken<10>;
+extern template class SoftSpoken<12>;
+extern template class SoftSpoken<14>;
+extern template class SoftSpoken<16>;
 // Bootstrap-sized chunk variant for Ferret::bootstrap_.
 extern template class SoftSpoken<8, emp::tuning::softspoken_ferret_bootstrap_chunk_blocks>;
 

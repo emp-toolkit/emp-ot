@@ -124,10 +124,16 @@ int main(int argc, char** argv) {
     run_fresh_row<IKNP>(anchor.get(), party, length, "IKNP mali",
                         /*malicious=*/true);
 
-    // SoftSpoken<k>, k ∈ {2, 4, 8}, semi + mali.
+    // SoftSpoken<k> at every supported k, semi + mali. The rows above k = 8
+    // run the same length as the others, so their bits/RCOT amortize the
+    // bootstrap alike; they take most of the bench's time.
     run_softspoken_k<2>(anchor.get(), party, length);
     run_softspoken_k<4>(anchor.get(), party, length);
     run_softspoken_k<8>(anchor.get(), party, length);
+    run_softspoken_k<10>(anchor.get(), party, length);
+    run_softspoken_k<12>(anchor.get(), party, length);
+    run_softspoken_k<14>(anchor.get(), party, length);
+    run_softspoken_k<16>(anchor.get(), party, length);
 
     // Ferret (semi + mali).
     run_fresh_row<Ferret>(anchor.get(), party, length, "Ferret semi",

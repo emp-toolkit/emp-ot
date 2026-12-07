@@ -134,7 +134,8 @@ namespace tuning {
 // bytes until its 1 MiB stream buffer fills, so the OT-sender's next() would
 // wait for that much production. A flush at this threshold bounds the wait at
 // one socket write per threshold. It changes only flush timing, not
-// transcript order or bytes.
+// transcript order or bytes. SoftSpoken above k = 8 flushes every chunk
+// instead: a chunk there takes long for the few bytes it sends.
 inline constexpr int64_t ot_extension_stream_flush_bytes = 128 * 1024;
 
 // ===== IKNP =====
@@ -199,8 +200,8 @@ inline constexpr int64_t mp_gadget_flush_trees = 128;
 // AES streams in flight (covers aesenc latency on multi-pipe parts) but
 // a bigger basic block + register working set. Measured optima diverge
 // by vendor AND by k — hence per-machine, per-k knobs, never a default
-// change. NOTE: the `tune` target emits only the k=8 knob; at k<=4 the
-// e2e optimum is dominated by two-party chunk scheduling that no
+// change. NOTE: the `tune` target emits only the k=8 and wide knobs; at
+// k<=4 the e2e optimum is dominated by two-party chunk scheduling that no
 // single-process sweep can rank (verified misses in both directions),
 // so K2/K4 are manual-only — see docs/performance-tuning.md.
 // Candidates must keep T % AesLane width == 0 (8/16/32 are safe on
@@ -214,11 +215,18 @@ inline constexpr int64_t mp_gadget_flush_trees = 128;
 #ifndef EMP_TUNE_SFVOLE_TILE_K8
 #define EMP_TUNE_SFVOLE_TILE_K8 8
 #endif
+// Sub-VOLEs wider than 8 bits (SoftSpoken<k> for k >= 10) run the grouped
+// kernel, which repeats the k = 8 tile over groups of 256 leaves; the
+// `tune` target scores its tile on SoftSpoken<12>'s chunks.
+#ifndef EMP_TUNE_SFVOLE_TILE_WIDE
+#define EMP_TUNE_SFVOLE_TILE_WIDE 8
+#endif
 template <int k>
 constexpr int sfvole_tile() {
     if constexpr (k <= 2)      return EMP_TUNE_SFVOLE_TILE_K2;
     else if constexpr (k <= 4) return EMP_TUNE_SFVOLE_TILE_K4;
-    else                       return EMP_TUNE_SFVOLE_TILE_K8;
+    else if constexpr (k <= 8) return EMP_TUNE_SFVOLE_TILE_K8;
+    else                       return EMP_TUNE_SFVOLE_TILE_WIDE;
 }
 
 // AGREEMENT (not tunable): per-chunk size in 128-block units;

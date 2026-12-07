@@ -276,6 +276,14 @@ int main(int argc, char** argv) {
                         new SoftSpoken<8>(party, x, m));
                 }, mali);
         });
+        // Chunks of two widths: one of 8 bits, then twelve of 10.
+        measure(party, anchor.get(), "SoftSpoken<10> " + mode, rcot_sf, [&](NetIO* io){
+            run_rcot(io, party, rcot_len,
+                [&](IOChannel* x, bool m) {
+                    return std::unique_ptr<SoftSpoken<10>>(
+                        new SoftSpoken<10>(party, x, m));
+                }, mali);
+        });
         measure(party, anchor.get(), "Ferret(b9) " + mode, rcot_sf, [&](NetIO* io){
             run_rcot(io, party, ferret_len,
                 [&](IOChannel* x, bool m) {

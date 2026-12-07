@@ -3,7 +3,7 @@
 // binary interface over one AESOPOT4 batch, the COT stream it bootstraps
 // (directly and through make_base_ot with the level's BaseOtKind), a checked
 // 128-COT prefix on channels whose transcript is already hashed, and the uses
-// AESOPOT refuses. SoftSpoken<2>, <4> and <8>, Ferret and IKNP (127 base OTs,
+// AESOPOT refuses. SoftSpoken at every supported k, Ferret and IKNP (127 base OTs,
 // the last AESOPOT4 padded) bootstrap from it in malicious mode. A sender that
 // corrupts entries of an OT4 table makes the COT sender abort in SoftSpoken's
 // tree check exactly when its choice selects a corrupted entry. A refused use
@@ -402,8 +402,9 @@ void checked_prefix(std::size_t count, bool counted) {
   std::cout << "VERIFIED ML-KEM-" << Level << " checked prefix count=" << count << " counted=" << counted
             << " bytes=" << pair.sender.send_counter + pair.receiver.send_counter << '\n';
 }
-// SoftSpoken with k = 2 and 4 pairs adjacent levels of a tree as k = 8 does, and
-// takes AESOPOT in malicious mode.
+// SoftSpoken at the other supported k pairs adjacent levels of a tree as k = 8
+// does (every chunk starts at an even bit and has an even width, also where the
+// chunks have two widths), and takes AESOPOT in malicious mode.
 template <int K, int Level>
 void softspoken_k() {
   constexpr int64_t kCount = 1000;
@@ -556,6 +557,13 @@ void level() {
   refused_uses<Level>();
   softspoken_k<2, Level>();
   softspoken_k<4, Level>();
+  softspoken_k<10, Level>();
+  softspoken_k<12, Level>();
+#ifdef NDEBUG
+  // The widest trees take long unoptimized; Debug builds skip them.
+  softspoken_k<14, Level>();
+  softspoken_k<16, Level>();
+#endif
   iknp<Level>();
   corrupted_tables<Level>();
   for (auto n : {1u, 127u, 128u, 129u, 16384u, 16385u, 20000u}) run<Level>(n, false, n % 2 == 1);

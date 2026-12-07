@@ -41,10 +41,10 @@ static bool blocks_equal(const block* a, const block* b, int64_t n) {
 template <int k, int T>
 static void run_sfvole(const block* leaves, const AES_KEY* K, int64_t bs,
                        block* u, block* v_planes, block* w_planes) {
-	constexpr int Q = 1 << k;
 	softspoken::sfvole_sender_butterfly<k, T>(leaves, K, /*b0=*/7, bs, u, v_planes);
-	softspoken::sfvole_receiver_butterfly<k, T>(/*alpha=*/Q - 2, leaves, K,
-	                                            /*b0=*/7, bs, w_planes);
+	// The receiver's kernel over the same array, read as a tree permuted by α.
+	softspoken::sfvole_receiver_butterfly<k, T>(leaves, K, /*b0=*/7, bs,
+	                                            w_planes);
 }
 
 template <int k>
@@ -308,6 +308,13 @@ int main() {
 	test_sfvole_tiles<2>();
 	test_sfvole_tiles<4>();
 	test_sfvole_tiles<8>();
+	test_sfvole_tiles<10>();   // the grouped kernel from here on
+	test_sfvole_tiles<12>();
+#ifdef NDEBUG
+	// The widest trees take long unoptimized; Debug builds skip them.
+	test_sfvole_tiles<14>();
+	test_sfvole_tiles<16>();
+#endif
 	test_cggm_tiles<false>("softspoken flavor (keep LSB)");
 	test_cggm_tiles<true>("ferret flavor (clear LSB)");
 	test_lpn_batches();
