@@ -145,6 +145,50 @@ void test_oneshot(NetIO *io, int svole_party) {
   check_lpn_seed(vtriple.lpn_->prg_key(), AuthValueF2k::kLpnSeedDomain, sid);
 }
 
+// An F2kVOLE over the caller's Ferret. Every raw COT comes from the session
+// the caller holds open, so the values must verify under that Ferret's Δ, and
+// the COTs the caller draws between two runs must still verify under it. Each
+// run draws a whole round, or, with `trees` > 0, that many trees and a
+// partial one.
+void test_given_ferret(NetIO *io, int svole_party, PrimalLPNParameter param,
+                       int64_t trees) {
+  SilentFerret ferret(svole_party == BOB ? ALICE : BOB, io,
+                      /*malicious=*/true);
+  ferret.begin();
+  {
+    F2kVOLE<AuthValueF2k> vtriple(svole_party, io, /*malicious=*/true, param,
+                                  &ferret);
+    expecting(!vtriple.owns_ferret(), "the sVOLE built a Ferret of its own");
+    const block Delta = (svole_party == BOB) ? ferret.Delta : zero_block;
+    if (svole_party == BOB) {
+      const block d = vtriple.delta();
+      expecting(cmpBlock(&d, &Delta, 1), "the sVOLE's Δ is not the Ferret's");
+    }
+
+    const int64_t num = trees > 0 ? trees * vtriple.chunk_size() + 5
+                                  : vtriple.chunk_aligned_buf_sz();
+    constexpr int64_t kCots = 1000;
+    std::vector<AuthValueF2k> buf(num);
+    std::vector<block> buf_x(num), buf_yz(num), cot(kCots), cot_x(kCots);
+    for (int i = 0; i < kOneshotIters; ++i) {
+      vtriple.run(buf.data(), num);
+      for (int64_t k = 0; k < num; ++k) {
+        buf_x[k]  = buf[k].val;
+        buf_yz[k] = buf[k].mac;
+      }
+      check_triple(Delta, buf_x.data(), buf_yz.data(), num, io);
+
+      // A COT is the triple (choice bit, block): the same oracle checks it.
+      ferret.next_n(cot.data(), kCots);
+      for (int64_t k = 0; k < kCots; ++k)
+        cot_x[k] = (svole_party == BOB) ? zero_block
+                                        : makeBlock(0, getLSB(cot[k]));
+      check_triple(Delta, cot_x.data(), cot.data(), kCots, io);
+    }
+  }
+  ferret.end();
+}
+
 int main(int argc, char **argv) {
   if (!test_accumulate_vw()) return 1;
 
@@ -162,6 +206,14 @@ int main(int argc, char **argv) {
             << "------------ VOLE f2k (one-shot) ------------" << std::endl
             << std::endl;
   test_oneshot(io.get(), party);
+
+  // Two rounds at a parameter set whose bootstrap packs the Ferret's COTs
+  // directly, and a few trees at one whose bootstrap nests a smaller sVOLE.
+  std::cout << std::endl
+            << "------------ VOLE f2k (given Ferret) ------------" << std::endl
+            << std::endl;
+  test_given_ferret(io.get(), party, kSvoleParam, 0);
+  test_given_ferret(io.get(), party, tuning::ferret_b11, 3);
 
   return 0;
 }

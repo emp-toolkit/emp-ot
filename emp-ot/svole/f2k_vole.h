@@ -123,8 +123,12 @@ struct AuthValueF2k {
 
   // User-supplied Δ is propagated into the inner Ferret so that the
   // Galois-packed seed pairs (and downstream cGGM leaves) correlate
-  // under the requested Δ.
+  // under the requested Δ. A Ferret the caller gave has bootstrapped under
+  // its own Δ, which is then this sVOLE's Δ and cannot be replaced.
   static inline void on_set_delta(F delta, Ferret *f) {
+    expecting(!f->setup_done,
+              "F2k set_delta: the Δ of an sVOLE over a given Ferret "
+              "is that Ferret's");
     bool bits[128];
     const uint8_t *bytes = reinterpret_cast<const uint8_t *>(&delta);
     for (int i = 0; i < 128; ++i)
@@ -144,11 +148,14 @@ struct AuthValueF2k {
       if (M > tuning::ferret_bootstrap_nest_factor * base_M) {
         // Nested: a smaller Svole (ferret_b9) provides M seed
         // pairs. Inner's own bootstrap hits the base case (direct
-        // Galois packing) since its M is below the nest threshold.
+        // Galois packing) since its M is below the nest threshold. Over a
+        // given Ferret the inner one draws from it too, and so has its Δ.
+        const bool own = svole.owns_ferret();
         Svole<AuthValueF2k> inner(svole.party, svole.io_,
-                                  svole.malicious, base_param);
+                                  svole.malicious, base_param,
+                                  own ? nullptr : svole.base_ferret_);
         inner.set_sid(svole.sid.derive());
-        if (svole.is_delta_holder()) inner.set_delta(svole.delta());
+        if (own && svole.is_delta_holder()) inner.set_delta(svole.delta());
         inner.run(svole.carry_next_.data(), M);
       } else {
         // Base case: direct Galois packing of M * 128 raw Ferret COTs.
@@ -159,12 +166,15 @@ struct AuthValueF2k {
         // next() calls as one rcot of M * 128 COTs, so the COTs, the wire
         // bytes and the tail the Ferret keeps for its next draw are the same.
         // A window of 1024 groups is a whole number of the Ferret's trees.
+        // A given Ferret is already in the caller's session, and the windows
+        // are drawn from that.
         constexpr int64_t kWindowGroups = 1024;
         Ferret &ferret = *svole.base_ferret_;
+        const bool own = svole.owns_ferret();
         const int64_t window_groups = std::min<int64_t>(M, kWindowGroups);
         std::vector<block> window((size_t)window_groups * 128);
         GaloisFieldPacking pack;
-        ferret.begin();
+        if (own) ferret.begin();
         for (int64_t g = 0; g < M; g += window_groups) {
           const int64_t n = std::min<int64_t>(window_groups, M - g);
           ferret.next_n(window.data(), n * 128);
@@ -183,7 +193,7 @@ struct AuthValueF2k {
             pack.packing(&pair.mac, cots);
           }
         }
-        ferret.end();
+        if (own) ferret.end();
       }
     }
   };

@@ -189,6 +189,33 @@ void test_short_sessions(NetIO *io, int svole_party) {
   }
 }
 
+// An FpVOLE over the caller's Ferret: the sibling OTs' COTs come from the
+// session the caller holds open. The F_p Δ stays the sVOLE's own.
+void test_given_ferret(NetIO *io, int svole_party) {
+  SilentFerret ferret(svole_party, io, /*malicious=*/true);
+  ferret.begin();
+  {
+    FpVOLE<AuthValueFp> vtriple(svole_party, io, /*malicious=*/true,
+                                kSvoleParam, &ferret);
+    expecting(!vtriple.owns_ferret(), "the sVOLE built a Ferret of its own");
+    uint64_t Delta = 0;
+    if (svole_party == ALICE) Delta = vtriple.delta();
+
+    const int64_t per_round = vtriple.chunk_aligned_buf_sz();
+    std::vector<AuthValueFp> buf(per_round);
+    std::vector<uint64_t> buf_val(per_round), buf_mac(per_round);
+    for (int i = 0; i < kOneshotIters; ++i) {
+      vtriple.run(buf.data(), per_round);
+      for (int64_t k = 0; k < per_round; ++k) {
+        buf_val[k] = buf[k].val;
+        buf_mac[k] = buf[k].mac;
+      }
+      check_triple(Delta, buf_val.data(), buf_mac.data(), per_round, io);
+    }
+  }
+  ferret.end();
+}
+
 int main(int argc, char **argv) {
   if (!test_lazy_reductions()) return 1;
 
@@ -211,6 +238,11 @@ int main(int argc, char **argv) {
             << "------------ VOLE Fp (short sessions) ------------" << std::endl
             << std::endl;
   test_short_sessions(io.get(), party);
+
+  std::cout << std::endl
+            << "------------ VOLE Fp (given Ferret) ------------" << std::endl
+            << std::endl;
+  test_given_ferret(io.get(), party);
 
   return 0;
 }
