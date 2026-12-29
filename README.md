@@ -541,6 +541,19 @@ The streaming rules above apply, with one difference: an sVOLE has no
 round's check. That window can be a whole round, `chunk_aligned_buf_sz()`
 outputs: 1,141,248 at `ferret_b9`, 16,625,664 at the default `ferret_b12`.
 
+An sVOLE builds a Ferret of its own for the raw COTs it needs. To draw them
+from a Ferret you already run, pass it as the last constructor argument:
+
+```cpp
+F2kVOLE<> vole(party, io, true, tuning::ferret_b10, &ferret);
+```
+
+That Ferret must be the COT sender on the Δ-holder, and inside an open session
+whenever the sVOLE runs. An `F2kVOLE` over a given Ferret has that Ferret's Δ,
+and `set_delta` is refused. Use this when a protocol needs COTs and GF(2¹²⁸)
+values under one Δ: with two Ferrets, a cheating Δ-holder can give them
+different Δs.
+
 ## Wire-trace hashes
 
 `test/trace_hash.cpp` runs each covered protocol and prints a SHA-256 digest

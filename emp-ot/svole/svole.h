@@ -30,6 +30,15 @@
 //
 //   Δ-holder party ↔ inner-Ferret-ALICE ↔ MPFSS sender ↔ rcot caller.
 //
+// Raw COTs (the F2k seed pairs and every tree's sibling OTs) come from one
+// Ferret. By default the instance builds and owns it. A caller that already
+// runs a Ferret can pass it to the constructor instead: the instance then
+// draws from the session the caller holds open, and builds no Ferret. Its
+// F2k values then sit under that Ferret's Δ, since the seed pairs are packed
+// from its COTs and nothing else brings a Δ in: a protocol that needs COTs
+// and F2k values under one Δ gets them from one source, with no second Δ
+// for the Δ-holder to choose.
+//
 // Storage: carry_curr_/_next_ are AuthValue[] (val-first {val, mac}).
 // Δ-holder: val = 0 throughout (no val on the sender side).
 // Non-Δ-holder: val at sparse positions after MPFSS, dense after LPN.
@@ -108,20 +117,43 @@ public:
   // raw blocks from inner Ferret). Refilled in inner_run_begin_().
   std::vector<block>     base_cots_;
 
-  std::unique_ptr<Ferret>                              base_ferret_;
+  // The Ferret that supplies the raw COTs: the caller's if one was given
+  // at construction, otherwise this instance's own (owned_ferret_).
+  Ferret                                              *base_ferret_;
+  std::unique_ptr<Ferret>                              owned_ferret_;
   std::unique_ptr<MultiPointGadgetSender<AuthValue>>   gadget_send_;
   std::unique_ptr<MultiPointGadgetReceiver<AuthValue>> gadget_recv_;
   std::unique_ptr<Lpn<AuthValue, tuning::lpn_d>>       lpn_;
 
+  // `ferret` is the caller's Ferret to draw raw COTs from, or nullptr to
+  // build one. A given Ferret is not owned. It must be the COT sender on the
+  // Δ-holder and the receiver on the other party, on the same channel, and
+  // inside an open session (begin() called, end() not yet) at construction
+  // and whenever this instance runs: the draws go through its next_n, in
+  // stream order with the caller's own. This instance never calls set_sid,
+  // begin or end on it.
   Svole(int party, IOChannel *io, bool malicious = true,
-        PrimalLPNParameter param = tuning::ferret_b12)
+        PrimalLPNParameter param = tuning::ferret_b12,
+        Ferret *ferret = nullptr)
       : StreamingExtension<AuthValue>(party, malicious),
-        param(param), io_(io) {
+        param(param), io_(io), base_ferret_(ferret) {
     validate_primal_lpn_parameter(param);
     // Δ-holder ↔ inner-Ferret-ALICE (COT-sender) in both carriers.
     const int inner_party =
         (party == AuthValue::delta_holder_party()) ? ALICE : BOB;
-    base_ferret_ = std::make_unique<Ferret>(inner_party, io, malicious);
+    if (base_ferret_ == nullptr) {
+      owned_ferret_ = std::make_unique<Ferret>(inner_party, io, malicious);
+      base_ferret_ = owned_ferret_.get();
+    } else {
+      expecting(base_ferret_->party == inner_party,
+                "Svole: the given Ferret must be the COT sender on the "
+                "Δ-holder and the receiver on the other party");
+      expecting(base_ferret_->malicious || !malicious,
+                "Svole: a malicious sVOLE needs a malicious Ferret");
+      // Whether the session is open now is checked by next_n at each draw.
+      expecting(base_ferret_->setup_done,
+                "Svole: call begin on the given Ferret first");
+    }
 
     gadget_send_ = std::make_unique<MultiPointGadgetSender<AuthValue>>(
         param.t, param.tree_depth, io);
@@ -146,7 +178,7 @@ public:
     // Only the holder owns Δ. F2k reuses inner Ferret's auto-sampled block;
     // Fp samples a canonical nonzero field element independently.
     delta_value_ = is_delta_holder()
-                       ? AuthValue::resolve_delta(base_ferret_.get())
+                       ? AuthValue::resolve_delta(base_ferret_)
                        : AuthValue::f_zero();
   }
 
@@ -156,9 +188,14 @@ public:
     return this->party == AuthValue::delta_holder_party();
   }
 
+  // False when the raw COTs come from a Ferret the caller gave.
+  bool owns_ferret() const { return owned_ferret_ != nullptr; }
+
   // Δ-holder-only, pre-bootstrap. Stored in delta_value_ and
   // additionally propagated into the inner Ferret iff the carrier
   // requires it (F2k case: Ferret Δ === sVOLE Δ; F_p case: no-op).
+  // An F2k instance over a given Ferret has that Ferret's Δ, and this
+  // call is refused.
   // The Δ should be uniformly random, and one that a session used is
   // spent if the session aborts: an abort can tell the peer which of its
   // guesses about Δ failed.
@@ -166,7 +203,7 @@ public:
     expecting(is_delta_holder(), "set_delta: caller is not Δ-holder");
     expecting(!this->setup_done, "set_delta: bootstrap already fired");
     delta_value_ = delta;
-    AuthValue::on_set_delta(delta, base_ferret_.get());
+    AuthValue::on_set_delta(delta, base_ferret_);
   }
 
   F delta() const {
@@ -192,10 +229,12 @@ public:
     return (param.t - param.refill_trees) * chunk_size();
   }
 
-  // One-shot rcot pull. The inner Ferret's party (ALICE for Δ-holder,
-  // BOB otherwise) determines the role implicitly inside rcot().
+  // Pull raw COTs. The Ferret's party (ALICE for Δ-holder, BOB otherwise)
+  // determines the role implicitly. The instance's own Ferret serves a
+  // one-shot rcot; a given one serves them from the caller's open session.
   void pull_cots_(block *buf, int64_t num) {
-    base_ferret_->rcot(buf, num);
+    if (owns_ferret()) base_ferret_->rcot(buf, num);
+    else               base_ferret_->next_n(buf, num);
   }
 
   // -------- Streaming lifecycle --------
@@ -245,8 +284,11 @@ private:
       set_sid(io_->next_session_id());
     }
     // Session-separate the inner Ferret before it bootstraps (its rcot is
-    // first consumed inside Bootstrap::run / inner_run_begin_).
-    base_ferret_->set_sid(sid.derive());
+    // first consumed inside Bootstrap::run / inner_run_begin_). A given
+    // Ferret keeps the id it was set up under; the child id is derived
+    // either way, so the ids below do not depend on the COT source.
+    const SessionID ferret_sid = sid.derive();
+    if (owns_ferret()) base_ferret_->set_sid(ferret_sid);
     // The main MPFSS gadget's own id: its checks bind it and its trees are
     // keyed from it (cggm::TreeKeys).
     const SessionID gadget_sid = sid.derive();

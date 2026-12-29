@@ -127,6 +127,14 @@ metadata is numeric (see the README's version guidance).
 
 ### Added
 
+- `Svole` (`F2kVOLE`, `FpVOLE`) takes an optional `Ferret*` as its last
+  constructor argument and then draws its raw COTs from that Ferret's open
+  session instead of building a Ferret of its own. An `F2kVOLE` over a given
+  Ferret has that Ferret's `Δ` and refuses `set_delta`. A protocol that uses
+  COTs and GF(2^128) values together needs them under one `Δ`, and gets that
+  from one source: with a second Ferret, a cheating `Δ`-holder can key the two
+  differently. Without the argument nothing changes, wire bytes included.
+  `test_f2k_vole` and `test_fp_vole` cover the new path.
 - `SoftSpoken::clone_window(min_bits)`: a window stream of a bootstrapped
   `SoftSpoken`, which extends only its widest chunks, the fewest that give at
   least `min_bits` bits, and gives COTs correlated under `Δ` on bit 0 and
