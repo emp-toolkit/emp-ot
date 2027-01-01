@@ -21,10 +21,10 @@ SilentFerret(b9) semi  send=35ac627a64b7fcfc recv=a419ccc22dccfff7
 Ferret(b9) seeded semi send=0e0576d68b6713c2 recv=2512b36d820ae5bc
 SilentFerret(b9) seeded semi send=0e0576d68b6713c2 recv=2512b36d820ae5bc
 Ferret(b11) seeded semi send=dfec4d07f690c4d1 recv=32b7b8d21ee68766
-F2kVOLE semi           send=6cc69a744517a55e recv=4ca53c90d9e4df1b
-FpVOLE semi            send=88a8148a6c90c31d recv=2b8930802ddd57c9
-F2kVOLE(b9) semi       send=48e76a44a3392753 recv=27c9a7bbf492860f
-FpVOLE(b9) semi        send=a4e77c24f1166739 recv=2b8930802ddd57c9
+F2kVOLE semi           send=6cc69a744517a55e recv=40980d505667c68c
+FpVOLE semi            send=0f3a46ef8f181290 recv=2b8930802ddd57c9
+F2kVOLE(b9) semi       send=48e76a44a3392753 recv=40cc3913bcf3d8a0
+FpVOLE(b9) semi        send=5d539fc8c6efc0e4 recv=2b8930802ddd57c9
 IKNP mali              send=b57d9bc283454c18 recv=52755bd8f279cc60
 IKNP chosen mali       send=6415f8733f1cb26c recv=e188f2b8998caab4
 SoftSpoken<2> mali     send=e1c9642ffbb6d226 recv=9e9625436ab65c87
@@ -36,7 +36,7 @@ SilentFerret(b9) mali  send=3796a2418c1d42c7 recv=0e981f414d995a2d
 Ferret(b9) seeded mali send=31850ac1e049ee45 recv=9030542739d7b0fd
 SilentFerret(b9) seeded mali send=31850ac1e049ee45 recv=9030542739d7b0fd
 Ferret(b11) seeded mali send=213b343ad1efd498 recv=8e53bbb2ce38e8c7
-F2kVOLE mali           send=f72b2f693e9738bf recv=4a1081995cd47ffa
-FpVOLE mali            send=2ae7fa5505f920ee recv=11764d2ac51927c1
-F2kVOLE(b9) mali       send=7e2824375c3acf69 recv=851ab21f854e476c
-FpVOLE(b9) mali        send=2821baddac1d84ce recv=453e22fe0a26308f
+F2kVOLE mali           send=0f0496fa9e5318bd recv=ae00e6ed5f4ea087
+FpVOLE mali            send=0c0a398a5fa1696b recv=d8cd8186868fcc8c
+F2kVOLE(b9) mali       send=cac23c3ec3e17c08 recv=af7ba55e167bc92f
+FpVOLE(b9) mali        send=cf0c013892149c85 recv=56adfa2164669f18

@@ -6,7 +6,7 @@
 // scratch buffer and discards the generated blocks. This keeps memory flat
 // regardless of how many OTs the row runs. The requested length defaults to
 // 2^25, then snaps to a whole number of rounds of the default set (two
-// ferret_b12 rounds, 33,251,328 OTs, at the Release default) so Ferret and
+// ferret_b12 rounds, 32,432,128 OTs, at the Release default) so Ferret and
 // SilentFerret cover the same round geometry and ship the same correction
 // traffic. Ferret and SilentFerret then run again on ferret_b13, over as
 // many of its whole rounds as the default-set rows run, so each set

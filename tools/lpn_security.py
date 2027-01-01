@@ -12,6 +12,8 @@ For an instance of N samples, dimension k and t noise blocks of beta = N/t posit
   restricted  Gaussian elimination on the samples supported inside a coordinate set chosen
               by greedy peeling, for a d-local code, in either field (docs/lpn-security.md,
               "Restricted ISD"). The peeling ratio is measured on a scaled random instance.
+              Its regular-noise probability is averaged over symmetric row selections; the
+              reported cost is a one-trial time/advantage ratio.
 
 Costs are log2 of an operation count, time only. The lpnestimator.com routines are not
 included; run them as well (docs/lpn-security.md, section 6).
@@ -25,7 +27,7 @@ import random
 import re
 import sys
 from collections import Counter
-from math import comb, log2
+from math import ceil, comb, log, log1p, log2
 from pathlib import Path
 
 OMEGA = 2.8  # linear-algebra exponent for the XFL elimination steps
@@ -200,14 +202,36 @@ def furue_aikawa(n, k, t, field, variant):
 # ---- WXL over the sparse rows of a d-local code. With the LPN secret as the unknowns,
 # each noise coordinate has at most d secret terms, so a row m*e_a*e_b has at most
 # (d+1)^2 terms; an invertible change of variables leaves the solving degree unchanged.
+# If the G guessed affine equations are independent, their degree-d multiples span
+# N(k,d)-N(k-G,d) rows of weight at most d+1. Charge the other rows at their own
+# weights rather than charging every row as quadratic.
 # Over F2, block-sum rows m*(1 + sum of the block's e_j) act as one more guessed position
 # per block; only as many are added as the rank needs, D = the series without them at d.
 
+def sparse_monomials(k, d, field):
+    return sum(comb(k, i) for i in range(d + 1)) if field == 'F2' else comb(k + d, d)
+
+def sparse_mixed_weight(k, d, field, d_local, guessed, block_rows=0, w_block=0):
+    """Average row weight of an N(k,d)-row Macaulay basis under the rank model."""
+    if guessed < 0 or guessed > k or block_rows < 0:
+        raise ValueError("invalid guessed-form or block-row count")
+    nmon = sparse_monomials(k, d, field)
+    lin_rows = nmon - sparse_monomials(k - guessed, d, field)
+    if lin_rows + block_rows > nmon:
+        # The proposed row counts cannot form an N(k,d)-row basis.
+        return None
+    f_lin = lin_rows / nmon
+    f_bs = block_rows / nmon
+    f_quad = (nmon - lin_rows - block_rows) / nmon
+    return (f_lin * (d_local + 1)
+            + f_quad * (d_local + 1)**2
+            + f_bs * w_block)
+
 def sparse_cost(n, k, t, field, d_local, u, f):
     beta = n // t
-    if (u + 1) * f + u * (t - f) >= k:
+    guessed = u * t + f
+    if guessed >= k:
         return None
-    w0 = (d_local + 1)**2
     lp = guess_log2p(beta, t, u, f)
     if field == 'F2':
         without = mul(mul(mul(pow1pz_neg(n - k), pow1mz(-1)), pow1pxz(beta - u - 1, f)), pow1pxz(beta - u, t - f))
@@ -215,16 +239,19 @@ def sparse_cost(n, k, t, field, d_local, u, f):
         d = first_nonpositive(full)
         if d is None:
             return None
-        nmon = sum(comb(k, i) for i in range(d + 1))
         # weight of a block-sum row: XOR of beta columns of d_local uniform rows each
         w_block = k * (1 - (1 - 2 / k)**(d_local * beta)) / 2
-        w = w0 + max(0, without[d]) / nmon * (w_block - w0)
+        w = sparse_mixed_weight(k, d, field, d_local, guessed,
+                                max(0, without[d]), w_block)
     else:
         s = mul(mul(pow1mz(n - k - t - 1), pow1pxz(beta - u - 2, f)), pow1pxz(beta - u - 1, t - f))
         d = first_nonpositive(s)
         if d is None:
             return None
-        nmon, w = comb(k + d, d), w0
+        w = sparse_mixed_weight(k, d, field, d_local, guessed)
+    if w is None:
+        return None
+    nmon = sparse_monomials(k, d, field)
     return -lp + log2(3 * w) + 2 * log2(nmon), u, f, 0, d
 
 def sparse_wxl(n, k, t, field, d_local):
@@ -235,10 +262,11 @@ def sparse_wxl(n, k, t, field, d_local):
 # ---- restricted ISD. Keep a coordinate set L and only the samples whose support lies inside
 # it; once there are |L| of them, |L| noise-free samples determine x on L. L comes from greedy
 # peeling (repeatedly drop the coordinate in the fewest surviving samples), which only reads
-# the public matrix. One attempt succeeds when all |L| samples are noise-free, so the cost is
-# the solve divided by that probability; repeated attempts reuse most of the same samples and
-# cannot do better on one instance. The ratio |L|/k depends on N/k and d but not on k, so it
-# is measured on a random d-local instance of dimension SIM_K with the same N/k.
+# the public matrix. For an exchangeable choice of |L| rows, the regular-noise success
+# probability is hypergeometric, not Bernoulli. Cost / probability is a time/advantage
+# ratio for one trial; a constant-success attack on one fixed instance would need an
+# independently justified retry strategy. The ratio |L|/k depends on N/k and d but not
+# on k, so it is measured on a random d-local instance of dimension SIM_K.
 
 SIM_K = 1 << 14
 
@@ -274,12 +302,27 @@ def peeling_ratio(n_over_k, d_local, sim_k=SIM_K, seed=1):
                         heapq.heappush(heap, (deg[w], w))
     return best / sim_k
 
+def regular_clean_log2p(n, t, chosen):
+    """Log2 Pr[chosen uniformly selected rows miss one error in each of t blocks].
+
+    This is C(n-t,chosen)/C(n,chosen). It is exact for binary nonzero errors
+    when the public-matrix row selection is symmetric in sample labels. Uniform
+    large-field noise can be zero with probability 1/q, a negligible correction
+    for the fields used here.
+    """
+    if not (0 <= chosen <= n - t):
+        raise ValueError("chosen must lie between 0 and n - t")
+    log2_factor = 1 / log(2)
+    return sum(log1p(-chosen / (n - j)) * log2_factor for j in range(t))
+
 def restricted_isd(n, k, t, d_local):
     r = peeling_ratio(n / k, d_local)
-    l = r * k
-    # all l samples noise-free, at noise rate t/n; solve by Wiedemann, 3l products of
-    # rows with at most d_local terms
-    return -l * log2(1 - t / n) + log2(3 * d_local * l * l), r
+    l = ceil(r * k)
+    if l > n - t:
+        return None
+    # One trial solves l rows by Wiedemann, at 3l products of rows with at most
+    # d_local terms. Divide its cost by its regular-noise success probability.
+    return -regular_clean_log2p(n, t, l) + log2(3 * d_local * l * l), l / k
 
 # ---- driver
 

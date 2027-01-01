@@ -146,12 +146,14 @@ The other rows are with OpenSSL 3.0.2.
 
 ### OT extensions (random COTs)
 
-Random COTs (`rcot`) with one thread per party, over two whole rounds of the
-`Ferret` parameter set: 33,251,328 COTs at the default `ferret_b12`
-(`SoftSpoken<k>` for k ≥ 8 rounds down to whole chunks, 33,243,136), and
-71,499,776 in the `ferret_b13` rows. `SilentFerret`'s parallel setup is off.
-`MOT/s` is the median of 9 runs; `bits/RCOT` counts the bytes in both
-directions, the one-time bootstrap included.
+Random COTs (`rcot`) with one thread per party. The measurements below used
+the previous `ferret_b12` and `ferret_b13` values: 33,251,328 and 71,499,776
+COTs over two whole rounds, respectively (`SoftSpoken<k>` for k ≥ 8 rounded
+down to 33,243,136 whole-chunk outputs). The current sets yield 32,432,128
+and 69,877,760 COTs over two rounds; these benchmarks have not been rerun
+at those lengths. `SilentFerret`'s parallel setup is off. `MOT/s` is the
+median of 9 runs; `bits/RCOT` counts the bytes in both directions, the
+one-time bootstrap included.
 
 | Protocol                      | Mode      | bits/RCOT | MOT/s |
 |-------------------------------|-----------|----------:|------:|
@@ -188,7 +190,7 @@ directions, the one-time bootstrap included.
 - `IKNP` and `SoftSpoken<k>` send in one direction only: 127 and ⌈128/k⌉ − 1
   bits per RCOT.
 - `Ferret` and `SilentFerret` send the same corrections: 0.388 bits per RCOT
-  in the steady state at `ferret_b12` and 0.209 at `ferret_b13`; the rest is
+  in the steady state at `ferret_b12` and 0.210 at `ferret_b13`; the rest is
   the bootstrap. `SilentFerret` sends everything in `begin(n_ots)`, so its
   `next()` calls move no bytes.
 - The `COT`, `ROT` and chosen-message `OT` flavors add one hash per OT to
@@ -196,10 +198,11 @@ directions, the one-time bootstrap included.
 
 ### sVOLE running time
 
-Malicious mode, the default `ferret_b12` set, one core per party. A round is
-`chunk_aligned_buf_sz()` = 16,625,664 outputs. Setup is the first `begin()`,
-which runs the bootstrap; the per-round time is the median of rounds 2–8 of a
-one-shot run. Both are medians of 3 runs.
+Malicious mode, the previous `ferret_b12` set (`t = 4200`), one core per party.
+A round was `chunk_aligned_buf_sz()` = 16,625,664 outputs; the current default
+has 16,216,064. These times have not been remeasured for the current default.
+Setup is the first `begin()`, which runs the bootstrap; the per-round time is
+the median of rounds 2–8 of a one-shot run. Both are medians of 3 runs.
 
 | Protocol  |  Setup | Per round | M outputs/s |
 |-----------|-------:|----------:|------------:|
@@ -539,7 +542,7 @@ vole.run(out.data(), n);                // one session per call
 The streaming rules above apply, with one difference: an sVOLE has no
 `check()`, so a session's outputs stay provisional until `end()` runs the
 round's check. That window can be a whole round, `chunk_aligned_buf_sz()`
-outputs: 1,141,248 at `ferret_b9`, 16,625,664 at the default `ferret_b12`.
+outputs: 1,141,248 at `ferret_b9`, 16,216,064 at the default `ferret_b12`.
 
 An sVOLE builds a Ferret of its own for the raw COTs it needs. To draw them
 from a Ferret you already run, pass it as the last constructor argument:
@@ -615,10 +618,10 @@ SilentFerret(b9) semi  send=35ac627a64b7fcfc recv=a419ccc22dccfff7
 Ferret(b9) seeded semi send=0e0576d68b6713c2 recv=2512b36d820ae5bc
 SilentFerret(b9) seeded semi send=0e0576d68b6713c2 recv=2512b36d820ae5bc
 Ferret(b11) seeded semi send=dfec4d07f690c4d1 recv=32b7b8d21ee68766
-F2kVOLE semi           send=6cc69a744517a55e recv=4ca53c90d9e4df1b
-FpVOLE semi            send=88a8148a6c90c31d recv=2b8930802ddd57c9
-F2kVOLE(b9) semi       send=48e76a44a3392753 recv=27c9a7bbf492860f
-FpVOLE(b9) semi        send=a4e77c24f1166739 recv=2b8930802ddd57c9
+F2kVOLE semi           send=6cc69a744517a55e recv=40980d505667c68c
+FpVOLE semi            send=0f3a46ef8f181290 recv=2b8930802ddd57c9
+F2kVOLE(b9) semi       send=48e76a44a3392753 recv=40cc3913bcf3d8a0
+FpVOLE(b9) semi        send=5d539fc8c6efc0e4 recv=2b8930802ddd57c9
 IKNP mali              send=b57d9bc283454c18 recv=52755bd8f279cc60
 IKNP chosen mali       send=6415f8733f1cb26c recv=e188f2b8998caab4
 SoftSpoken<2> mali     send=e1c9642ffbb6d226 recv=9e9625436ab65c87
@@ -630,10 +633,10 @@ SilentFerret(b9) mali  send=3796a2418c1d42c7 recv=0e981f414d995a2d
 Ferret(b9) seeded mali send=31850ac1e049ee45 recv=9030542739d7b0fd
 SilentFerret(b9) seeded mali send=31850ac1e049ee45 recv=9030542739d7b0fd
 Ferret(b11) seeded mali send=213b343ad1efd498 recv=8e53bbb2ce38e8c7
-F2kVOLE mali           send=f72b2f693e9738bf recv=4a1081995cd47ffa
-FpVOLE mali            send=2ae7fa5505f920ee recv=11764d2ac51927c1
-F2kVOLE(b9) mali       send=7e2824375c3acf69 recv=851ab21f854e476c
-FpVOLE(b9) mali        send=2821baddac1d84ce recv=453e22fe0a26308f
+F2kVOLE mali           send=0f0496fa9e5318bd recv=ae00e6ed5f4ea087
+FpVOLE mali            send=0c0a398a5fa1696b recv=d8cd8186868fcc8c
+F2kVOLE(b9) mali       send=cac23c3ec3e17c08 recv=af7ba55e167bc92f
+FpVOLE(b9) mali        send=cf0c013892149c85 recv=56adfa2164669f18
 ```
 
 ## Security
@@ -697,8 +700,9 @@ FpVOLE(b9) mali        send=2821baddac1d84ce recv=453e22fe0a26308f
 `Ferret`, `SilentFerret`, `F2kVOLE` and `FpVOLE` rest on **primal LPN with regular noise
 over a 10-local code**. Each round's samples `u = x·A + e` are assumed indistinguishable
 from uniform, where the secret `x ∈ F^k` is uniform, each column of the public matrix `A`
-sums `d = 10` pseudorandom rows (Alekhnovich, FOCS 2003), and the noise `e` has exactly
-one nonzero entry per block of `2^tree_depth`. The field is F₂ for `Ferret` and
+sums `d = 10` pseudorandom rows (Alekhnovich, FOCS 2003), and the noise `e` has one
+selected position per block of `2^tree_depth`: its value is 1 over F₂ and uniform
+over the field for sVOLE. The field is F₂ for `Ferret` and
 `SilentFerret` and F_p with p = 2⁶¹ − 1 for `FpVOLE`; `F2kVOLE` works over GF(2¹²⁸) and
 scales each of a column's rows by its own pseudorandom field element. Malicious mode adds the static
 leakage of Ferret (CCS 2020, eprint 2020/924), one selective-failure query per round.
@@ -711,14 +715,15 @@ both parties must use the same set, because it shapes the transcript.
 
 | Set | `(t, logk, tree_depth)` | table | bits/COT | lowest attack cost (bits) |
 |---|---|---:|---:|---:|
-| `ferret_b9` | (2400, 16, 9) | 1 MiB | 2.42 | 144.2 |
-| `ferret_b10` | (2800, 17, 10) | 2 MiB | 1.32 | 141.3 |
-| `ferret_b11` | (3800, 18, 11) | 4 MiB | 0.716 | 142.8 |
-| `ferret_b12` (default) | (4200, 19, 12) | 8 MiB | 0.388 | 141.2 |
-| `ferret_b13` | (4500, 20, 13) | 16 MiB | 0.209 | 141.4 |
+| `ferret_b9` | (2400, 16, 9) | 1 MiB | 2.42 | 144.02 |
+| `ferret_b10` | (2800, 17, 10) | 2 MiB | 1.32 | 141.29 |
+| `ferret_b11` | (3800, 18, 11) | 4 MiB | 0.716 | 142.67 |
+| `ferret_b12` (default) | (4100, 19, 12) | 8 MiB | 0.388 | 142.67 |
+| `ferret_b13` | (4400, 20, 13) | 16 MiB | 0.210 | 142.85 |
 
-**Security level: 128 bits.** Every set keeps every attack we count at 141 bits or more, in
-F₂ and in the large field, a 10% margin; bits/COT is the steady-state correction traffic.
+**Security target: 128 bits.** The listed sets use the largest multiple of 100
+meeting the 141-bit selection threshold under the bounded-row mixed Sparse WXL
+model. Bits/COT is the steady-state correction traffic.
 The binding attack on every set is a sparse-row variant of WXL from this project, which is
 not peer-reviewed. These are time-only estimates against known attacks, not guarantees;
 the large-field figures cover `FpVOLE` and `F2kVOLE`. [`docs/lpn-security.md`](docs/lpn-security.md)

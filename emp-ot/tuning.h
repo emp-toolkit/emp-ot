@@ -264,16 +264,17 @@ inline constexpr int ferret_bootstrap_nest_factor = 2;
 // SECURITY (not tunable). PrimalLPNParameter(t, logk, tree_depth) fixes
 // a primal regular-LPN instance per round: dimension k = 2^logk (the LPN
 // table, 16·k bytes), N = t·2^tree_depth samples, noise weight t with one
-// noisy coordinate per block of 2^tree_depth. Every set keeps each attack
-// counted in docs/lpn-security.md — the lpnestimator.com routines, the XFL
+// noisy coordinate per block of 2^tree_depth. Estimates for every counted
+// attack in docs/lpn-security.md — the lpnestimator.com routines, the XFL
 // and WXL algorithms of Furue–Aikawa (eprint 2026/2470), WXL over the sparse
 // rows of this 10-local matrix, and elimination on the samples inside a
-// peeled coordinate subset — at 141 bits or more, a 10% margin
-// over the 128-bit target, for the binary instance (Ferret / SilentFerret)
-// and for the large-field instances (FpVOLE, and F2kVOLE with its per-entry
-// GF(2^128) coefficients) alike, so one set serves all. The family keeps
-// logk − tree_depth = 7, and t is the largest multiple of 100 that holds
-// the floor in both fields. Correction traffic is tree_depth·128 /
+// peeled coordinate subset — exceed the 128-bit target in both the binary
+// instance (Ferret / SilentFerret) and the large-field instances (FpVOLE,
+// and F2kVOLE with its per-entry GF(2^128) coefficients). A mixed-row
+// The mixed-row Sparse WXL estimate keeps b12 and b13 above the nominal
+// 141-bit selection margin; see docs/lpn-security.md before changing these
+// sets.
+// The family keeps logk − tree_depth = 7. Correction traffic is tree_depth·128 /
 // 2^tree_depth bits per LPN output, slightly more per user COT because
 // the refill trees are not user-visible; t mainly sets the round size. The
 // family stops at the 16 MiB table: a 32 MiB table falls off the
@@ -281,8 +282,8 @@ inline constexpr int ferret_bootstrap_nest_factor = 2;
 // security" and docs/lpn-security.md. Both parties must use the same set —
 // it shapes the transcript.
 //                                                                 table     N per round
-inline constexpr PrimalLPNParameter ferret_b13 = PrimalLPNParameter(4500, 20, 13); // 16 MiB  36,864,000
-inline constexpr PrimalLPNParameter ferret_b12 = PrimalLPNParameter(4200, 19, 12); //  8 MiB  17,203,200 (default)
+inline constexpr PrimalLPNParameter ferret_b13 = PrimalLPNParameter(4400, 20, 13); // 16 MiB  36,044,800
+inline constexpr PrimalLPNParameter ferret_b12 = PrimalLPNParameter(4100, 19, 12); //  8 MiB  16,793,600 (default)
 inline constexpr PrimalLPNParameter ferret_b11 = PrimalLPNParameter(3800, 18, 11); //  4 MiB   7,782,400
 inline constexpr PrimalLPNParameter ferret_b10 = PrimalLPNParameter(2800, 17, 10); //  2 MiB   2,867,200
 inline constexpr PrimalLPNParameter ferret_b9  = PrimalLPNParameter(2400, 16,  9); //  1 MiB   1,228,800

@@ -4,8 +4,9 @@ This page states the assumption emp-ot's LPN-based protocols rest on, what each
 parameter means, which parameter sets ship and where they live in the code, and
 how they were chosen. The README's *LPN security* section is the short version.
 
-Every cost below is the log₂ of an attack's operation count: time only, with no
-memory charged. These are estimates against known attacks, not guarantees.
+Costs below are base-2 logarithms of time estimates, with no memory charged.
+Restricted ISD uses a one-shot time-to-advantage ratio, as explained in §3.
+These are estimates against known attacks, not guarantees.
 
 ## 1. The assumption and the parameters
 
@@ -102,14 +103,16 @@ previous round's LPN hides it in every later round.
 
 | Set | table | `t` | `logk` | `tree_depth` | `N` per round | `M` base COTs | COTs per round | bits/COT | lowest cost (bits) |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `ferret_b9` | 1 MiB | 2,400 | 16 | 9 | 1,228,800 | 87,264 | 1,141,248 | 2.42 | 144.2 |
-| `ferret_b10` | 2 MiB | 2,800 | 17 | 10 | 2,867,200 | 159,200 | 2,707,456 | 1.32 | 141.3 |
-| `ferret_b11` | 4 MiB | 3,800 | 18 | 11 | 7,782,400 | 304,072 | 7,477,248 | 0.716 | 142.8 |
-| `ferret_b12` (default) | 8 MiB | 4,200 | 19 | 12 | 17,203,200 | 574,816 | 16,625,664 | 0.388 | 141.2 |
-| `ferret_b13` | 16 MiB | 4,500 | 20 | 13 | 36,864,000 | 1,107,204 | 35,749,888 | 0.209 | 141.4 |
+| `ferret_b9` | 1 MiB | 2,400 | 16 | 9 | 1,228,800 | 87,264 | 1,141,248 | 2.42 | 144.02 |
+| `ferret_b10` | 2 MiB | 2,800 | 17 | 10 | 2,867,200 | 159,200 | 2,707,456 | 1.32 | 141.29 |
+| `ferret_b11` | 4 MiB | 3,800 | 18 | 11 | 7,782,400 | 304,072 | 7,477,248 | 0.716 | 142.67 |
+| `ferret_b12` (default) | 8 MiB | 4,100 | 19 | 12 | 16,793,600 | 573,616 | 16,216,064 | 0.388 | 142.67 |
+| `ferret_b13` | 16 MiB | 4,400 | 20 | 13 | 36,044,800 | 1,105,904 | 34,938,880 | 0.210 | 142.85 |
 
 Bits/COT is the steady-state cGGM correction traffic. "Lowest cost" is the minimum
-over every attack counted in §3, in both fields; §3 has the full tables.
+of the attacks counted at each shipped `t` in §3, in both fields. All five sets
+meet the 141-bit selection margin under both the bounded-row Sparse WXL model
+and the average-row-weight sensitivity in §3.
 
 In the code:
 
@@ -120,7 +123,7 @@ In the code:
 | `d = 10` | `tuning::lpn_d` in [`emp-ot/tuning.h`](../emp-ot/tuning.h) |
 | The matrix: `idx = r & (k−1)` from an AES-CTR PRG; for `F2kVOLE`, one GF(2¹²⁸) coefficient block per entry from the same stream | `Lpn` in [`emp-ot/common/lpn.h`](../emp-ot/common/lpn.h) |
 | The matrix seed: `RO("emp-ot:ferret:lpn-seed", sid)`, or with seeded choices `RO("emp-ot:ferret:lpn-matrix-seed", root)` absorbing `t`, `logk` and `tree_depth`; `RO("emp-ot:f2kvole:lpn-seed", sid)` and `RO("emp-ot:fpvole:lpn-seed", sid)` for sVOLE, and `RO("emp-ot:fpvole:pre-lpn-seed", sid)` for `FpVOLE`'s pre-stage | [`ferret.cpp`](../emp-ot/ot_extension/ferret/ferret.cpp), [`svole.h`](../emp-ot/svole/svole.h), [`f2k_vole.h`](../emp-ot/svole/f2k_vole.h), [`fp_vole.h`](../emp-ot/svole/fp_vole.h) |
-| The noise: tree `i` owns block `i`, and its one nonzero entry sits at the bit-reversed cGGM puncture point, the complement of the receiver's base-COT choice bits for that tree | [`emp-ot/common/mp_gadget.h`](../emp-ot/common/mp_gadget.h) |
+| The noise: tree `i` owns block `i`, and its designated error entry sits at the bit-reversed cGGM puncture point, the complement of the receiver's base-COT choice bits for that tree | [`emp-ot/common/mp_gadget.h`](../emp-ot/common/mp_gadget.h) |
 | The round loop and the slot layout of `M` | [`ferret.cpp`](../emp-ot/ot_extension/ferret/ferret.cpp), [`svole.h`](../emp-ot/svole/svole.h) |
 | Choosing a set: the `param` constructor argument, `ferret_b12` by default | [`ferret.h`](../emp-ot/ot_extension/ferret/ferret.h), [`silent_ferret.h`](../emp-ot/ot_extension/ferret/silent_ferret.h), [`svole.h`](../emp-ot/svole/svole.h) |
 
@@ -168,9 +171,13 @@ A custom set cannot change the stages underneath it:
 
 ### The target
 
-Every set keeps every counted attack at **141 bits or more, in both F₂ and the large
-field**: 128 bits plus a 10% margin. One set serves both fields. The margin is there
-because published costs for regular LPN keep falling.
+The target is **128 bits**, with a **141-bit selection margin** (about 10%) in
+both F₂ and the large field. One set serves both fields. Earlier candidates for
+`ferret_b12` and `ferret_b13` used `t = 4,200 / 4,500` under uniform 121-term
+Sparse WXL row pricing. Counting the lighter rows from guessed equations lowered
+their estimates to 140.71 / 140.96 bits. The largest multiples of 100 that
+meet the revised 141-bit selection rule are `t = 4,100 / 4,400`, at 142.67 /
+142.85 bits. These are time-only estimates, not security guarantees.
 
 ### The papers used
 
@@ -213,41 +220,48 @@ Correction traffic per LPN output is `tree_depth · 128 / 2^tree_depth`, so each
 nearly halves it. Security falls with `k / 2^tree_depth`, the expected number of noisy
 positions among any `k` samples:
 
-| `logk − tree_depth` | noisy positions among `k` samples | largest `t` at ≥ 141 bits (1 / 2 / 4 / 8 / 16 MiB) | refill share of a round | bits/COT |
+| `logk − tree_depth` | noisy positions among `k` samples | candidate `t` (1 / 2 / 4 / 8 / 16 MiB) | refill share of a round | bits/COT |
 |---:|---:|---|---|---|
 | 6 | 64 | about 190 / 225 / 280 / 400 / 800 | 35 / 29 / 23 / 16 / 8% | 1.92 / 0.97 / 0.49 / 0.24 / 0.12 |
-| 7 | 128 | 2,400 / 2,800 / 3,800 / 4,200 / 4,500 | 7.1 / 5.6 / 3.9 / 3.4 / 3.0% | 2.42 / 1.32 / 0.716 / 0.388 / 0.209 |
+| 7 | 128 | 2,400 / 2,800 / 3,800 / 4,100 / 4,400 | 7.1 / 5.6 / 3.9 / 3.4 / 3.1% | 2.42 / 1.32 / 0.716 / 0.388 / 0.210 |
 | 8 | 256 | not evaluated / 10,000 or more on the others | under 5% | about 1.8× the row above |
 
-The family keeps `logk − tree_depth = 7` on every table. The floor is the 141-bit target. The two
-neighbours:
+The family keeps `logk − tree_depth = 7` on every table. The row for 7 shows
+the shipped `t`; the rows for 6 and 8 are earlier alternatives and have not
+been re-optimized under the revised Sparse WXL estimate. The two neighbours:
 
-- **One level deeper (6)** reaches the floor only at a small `t`. Above the `t` in the table, BJMM over
-  F₂ is below the floor on the 1–8 MiB tables, at about 129 / 133 / 137 / 140 bits by `t = 800`, and the
-  hybrid attack falls further from about `t = 1,250`. At the `t` that holds the floor, refill takes
+- **One level deeper (6)** met the floor only at small `t` under the original
+  model. Above the `t` in the table, BJMM over F₂ is below 141 bits on the 1–8
+  MiB tables, at about 129 / 133 / 137 / 140 bits by `t = 800`, and the hybrid
+  attack falls further from about `t = 1,250`. At those small `t`, refill takes
   16–35% of every round: 15–42% more work per COT in exchange for 21–37% less traffic.
-- **One level shallower (8)** clears the floor with room, at about 1.8× the traffic.
+- **One level shallower (8)** cleared the floor in the original model, at about
+  1.8× the traffic. Its margin has not been recomputed with mixed row weights.
 
 The rows for 6 and 8 come from the F₂ estimator and sparse WXL; the large-field routines were not run
 on all of those shapes.
 
 ### Step 3: `t`
 
-`t` is the largest multiple of 100 at which every counted attack costs at least 141
-bits in both fields, with sparse rows counted at the 121-term bound described below.
+Each shipped `t` is the largest multiple of 100 at which the bounded-row,
+mixed-row Sparse WXL estimate remains at least 141 bits in both fields. For
+`ferret_b12` and `ferret_b13` this gives 4,100 and 4,400; the next multiples,
+4,200 and 4,500, cost 140.71 and 140.96 bits over F₂. Other attacks counted
+at the shipped values are higher; §4 lists analyses not covered at all.
+
 The cost falls as `t` grows because more blocks give more quadratic equations per
 monomial, which lowers the degree at which the algebraic system can be solved.
 
 | Set | `t` | degree `d` | guess `(u, f)` | guess (bits) | block-sum share of rows | row weight `W` | linear algebra (bits) | cost at `t` | cost at `t + 100` |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `ferret_b9` | 2,400 | 4 | (2, 630) | 15.3 | 4.7% | 340 | 128.8 | **144.2** | 140.4 |
-| `ferret_b10` | 2,800 | 4 | (1, 135) | 4.1 | 3.4% | 437 | 137.2 | **141.3** | 138.0 |
-| `ferret_b11` | 3,800 | 3 | (10, 3,691) | 29.4 | 2.0% | 492 | 113.4 | **142.8** | 140.7 |
-| `ferret_b12` | 4,200 | 3 | (16, 546) | 23.9 | 0.0% | 121 | 117.3 | **141.2** | 139.3 |
-| `ferret_b13` | 4,500 | 3 | (22, 3,183) | 18.0 | 0.0% | 121 | 123.3 | **141.4** | 139.4 |
+| `ferret_b9` | 2,400 | 4 | (2, 630) | 15.3 | 4.7% | 307.8 | 128.7 | **144.02** | 140.3 |
+| `ferret_b10` | 2,800 | 4 | (1, 135) | 4.1 | 3.4% | 427.7 | 137.2 | **141.29** | 138.0 |
+| `ferret_b11` | 3,800 | 3 | (10, 3,691) | 29.4 | 2.0% | 447.6 | 113.2 | **142.67** | 140.6 |
+| `ferret_b12` | 4,100 | 3 | (17, 3,727) | 25.9 | 0.0% | 81.0 | 116.8 | **142.67** | 140.71 |
+| `ferret_b13` | 4,400 | 3 | (25, 3,133) | 20.0 | 0.0% | 89.1 | 122.9 | **142.85** | 140.96 |
 
-The last two columns are the costs at `t` and at `t + 100`, so `t` is the last multiple of
-100 above the floor. In every set the binding attack, the one with the lowest cost, is WXL
+The last two columns are costs at shipped `t` and `t + 100`; every next hundred
+falls below 141 bits. In every set the binding attack, the one with the lowest cost, is WXL
 over sparse rows over F₂, described below. Its cost has two parts:
 
 - the guess: `u` noise-free positions per block and one more on `f` blocks;
@@ -255,14 +269,16 @@ over sparse rows over F₂, described below. Its cost has two parts:
 
 The degree thresholds explain where `t` lands at `logk − tree_depth = 7`. Without guessing,
 degree 4 is reachable from `t` of about 2,800–3,000 and degree 3 from about 4,800–5,400,
-depending on the table. With 121-term rows the linear algebra alone costs 127.3 / 135.3 /
-143.3 / 151.3 / 159.3 bits at degree 4 and 99.3 / 105.3 / 111.3 / 117.3 / 123.3 at degree 3
-across the five tables.
+depending on the table. Before mixing in the lighter guessed-equation rows,
+121-term quadratic rows alone cost 127.3 / 135.3 / 143.3 / 151.3 / 159.3
+bits at degree 4 and 99.3 / 105.3 / 111.3 / 117.3 / 123.3 at degree 3
+across the five tables. The actual row mix at each optimum is in the table.
 
 - On the 1 and 2 MiB tables degree 4 is below the floor on its own, so `t` stays low enough
   that reaching degree 4 takes guessing.
-- On the 4–16 MiB tables degree 4 clears the floor, so `t` goes past that point and stops
-  where degree 3 with guessing reaches 141 bits.
+- On the 4–16 MiB tables degree 4 clears the floor, so `t` goes past that point. The
+  revised selection stops one 100-block step before degree 3 with guessing falls
+  below 141 bits under mixed-row pricing.
 
 Evaluate the exact `t` of a custom set rather than interpolating, because costs step when the
 solving degree changes. AGB 2.0 over F₂ falls by 20–26 bits when its witness degree drops from
@@ -275,24 +291,25 @@ Binary instance, `regular` mode (bits; the lowest in each row in bold):
 
 | set | Gauss | SD 2.0 | SD-ISD | BJMM | hybrid | PER | ENU | REP | AGB 2.0 | XFL | WXL | restricted ISD | sparse WXL |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `ferret_b9` | 227.8 | 381.3 | 215.8 | 211.8 | 186.3 | 243.2 | 215.3 | 217.8 | 186.2 | 175.1 | 164.7 | 148.8 | **144.2** |
-| `ferret_b10` | 232.7 | 386.8 | 222.0 | 217.9 | 189.8 | 249.1 | 221.7 | 225.2 | 196.4 | 177.9 | 164.8 | 148.3 | **141.3** |
-| `ferret_b11` | 235.6 | 388.2 | 226.5 | 222.4 | 184.7 | 253.7 | 226.4 | 230.9 | 193.5 | 166.6 | 166.6 | 146.0 | **142.8** |
-| `ferret_b12` | 239.2 | 391.0 | 231.5 | 227.4 | 187.4 | 258.0 | 231.4 | 235.9 | 203.7 | 168.6 | 168.2 | 146.6 | **141.2** |
-| `ferret_b13` | 242.5 | 393.1 | 235.2 | 232.0 | 190.8 | 261.9 | 236.0 | 239.7 | 213.5 | 172.3 | 171.4 | 147.5 | **141.4** |
+| `ferret_b9` | 227.8 | 381.3 | 215.8 | 211.8 | 186.3 | 243.2 | 215.3 | 217.8 | 186.2 | 175.1 | 164.7 | 150.7 | **144.02** |
+| `ferret_b10` | 232.7 | 386.8 | 222.0 | 217.9 | 189.8 | 249.1 | 221.7 | 225.2 | 196.4 | 177.9 | 164.8 | 149.8 | **141.29** |
+| `ferret_b11` | 235.6 | 388.2 | 226.5 | 222.4 | 184.7 | 253.7 | 226.4 | 230.9 | 193.5 | 166.6 | 166.6 | 147.0 | **142.67** |
+| `ferret_b12` | 239.4 | 391.2 | 231.4 | 227.5 | 188.5 | 258.0 | 231.5 | 235.9 | 203.4 | 170.5 | 170.1 | 147.9 | **142.67** |
+| `ferret_b13` | 242.6 | 393.2 | 235.1 | 232.0 | 191.9 | 261.8 | 236.1 | 239.7 | 213.2 | 174.1 | 173.2 | 148.9 | **142.85** |
 
 Large-field instance. Of the estimator's F_q routines, only SD 2.0 changes with `q` on
-these sets, by under 0.02 bits between F_p and GF(2¹²⁸). The one-round AGB routine
-`AGBforq` (the copy in `lwyy/hardness_of_lpn.py`, see §6) agrees with AGB 2.0 to within
-0.01 bit on every set and has no column of its own.
+these sets, by under 0.002 bits between F_p and GF(2¹²⁸) at the shipped `t`. The
+one-round AGB routine `AGBforq` (the copy in `lwyy/hardness_of_lpn.py`, see §6)
+agreed with AGB 2.0 to within 0.01 bit at the earlier `t` values and has no
+column of its own. The AGB 2.0 entries shown here were rerun at the new `t`.
 
 | set | Gauss | SD 2.0 | SD-ISD | hybrid | reg-ISD | AGB 2.0 | XFL | WXL | restricted ISD | sparse WXL |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `ferret_b9` | 234.8 | 395.9 | 234.8 | 193.5 | 250.3 | 192.2 | 181.9 | 171.6 | **148.8** | 149.5 |
-| `ferret_b10` | 236.7 | 395.2 | 236.7 | 193.3 | 253.2 | 189.0 | 180.4 | 168.7 | 148.3 | **143.4** |
-| `ferret_b11` | 238.3 | 393.8 | 238.3 | 186.3 | 256.4 | 183.6 | 169.3 | 169.3 | 146.0 | **143.3** |
-| `ferret_b12` | 240.8 | 394.1 | 240.8 | 187.5 | 259.6 | 183.3 | 170.1 | 169.6 | 146.6 | **141.2** |
-| `ferret_b13` | 243.4 | 394.7 | 243.4 | 189.9 | 262.7 | 185.1 | 173.1 | 172.2 | 147.5 | **141.4** |
+| `ferret_b9` | 234.8 | 395.9 | 234.8 | 193.5 | 250.3 | 192.2 | 181.9 | 171.6 | 150.7 | **148.83** |
+| `ferret_b10` | 236.7 | 395.2 | 236.7 | 193.3 | 253.2 | 189.0 | 180.4 | 168.7 | 149.8 | **143.19** |
+| `ferret_b11` | 238.3 | 393.8 | 238.3 | 186.3 | 256.4 | 183.6 | 169.3 | 169.3 | 147.0 | **142.75** |
+| `ferret_b12` | 240.8 | 394.3 | 240.8 | 188.6 | 259.5 | 185.1 | 172.0 | 171.5 | 147.9 | **142.67** |
+| `ferret_b13` | 243.4 | 394.8 | 243.4 | 190.9 | 262.6 | 186.8 | 174.8 | 174.0 | 148.9 | **142.85** |
 
 Attack names: Gauss = Pooled Gauss; SD-ISD and BJMM = Liu–Wang–Yang–Yu; PER, ENU, REP
 and reg-ISD = Esser–Santini; hybrid = Wang et al.; AGB 2.0 = Liu et al.; XFL and WXL =
@@ -337,6 +354,11 @@ e_j = u_j + Σ_{i ∈ S_j} x_i,    |S_j| ≤ 10
 so a Macaulay row `m · e_a · e_b`, for `a ≠ b` in one block and a monomial `m` of degree
 at most `d − 2`, has at most `11 · 11 = 121` terms. An invertible change of variables
 preserves the rank at each degree, so the solving degree stays what the series says.
+The `G = u·t + f` guessed equations `e_j = 0` also supply rows `m · e_j` of
+weight at most 11 for monomials of degree at most `d − 1`. If those `G` affine
+forms are independent, their degree-`d` span has rank
+`Q(k,d) − Q(k−G,d)`, where `Q(k,d)` counts monomials through degree `d`.
+Counting this span avoids charging all rows at the quadratic weight of 121.
 
 Over F₂ the block sums give one more kind of row, `m · (1 + Σ_{j ∈ B} e_j)`. It is dense by
 comparison, with about `w_B = k · (1 − (1 − 2/k)^(10β)) / 2` terms: 4,741 / 9,481 / 18,961 /
@@ -361,17 +383,25 @@ there comes from
 (1 + (β−u−2)z)^f · (1 + (β−u−1)z)^(h−f) · (1 − z)^(n−k−h−1)
 ```
 
-A guessed noise-free position adds the row `e_j = 0`, with at most 11 terms, and keeps all
-`N` columns. With block Wiedemann and the paper's accounting, the cost in bits is
+A guessed noise-free position keeps all `Q` Macaulay columns. The row mix under
+the rank model above, with block Wiedemann and the paper's accounting, gives
+the cost in bits
 
 ```
-−log₂ P + log₂(3 · W) + 2 · log₂ N
+G = u·t + f
+Q = Q(k,d) = Σ_{i ≤ d} C(k, i) over F₂, C(k + d, d) over a large field
+R_lin = Q(k,d) − Q(k−G,d)                         if the G guessed forms are independent
+f_lin = R_lin / Q
+f_B = D / Q over F₂, 0 over a large field
+f_quad = 1 − f_lin − f_B
+W = 11·f_lin + 121·f_quad + w_B·f_B
 P = (1 − (u+1)/β)^f · (1 − u/β)^(h−f)
-W = 121 + (D / N) · (w_B − 121)
-N = Σ_{i ≤ d} C(k, i) over F₂, C(k + d, d) over a large field
+cost = −log₂ P + log₂(3 · W) + 2 · log₂ Q
 ```
 
-On the shipped sets this is 21–31 bits below dense WXL in the same field. It applies to any
+On the shipped sets this is 21–31 bits below dense WXL in the same field. The
+11- and 121-term figures bound the respective sparse rows; `w_B` is an
+expected block-sum weight. The calculation applies to any
 10-local matrix of this form. A larger column weight `d` is not a useful fix: doubling `d` to 20
 adds only about 2 bits at twice the kernel cost, so the sets limit `t` instead.
 
@@ -399,9 +429,11 @@ outside cryptanalyst has reproduced them.
   including guessing.
 - **Using about `N` rows.** A uniformly random `N + 300` rows have rank `N − 1`, and the kernel vector
   gives `x`, in 16 of 16 runs up to `N` = 46,938.
-- **The costs.** The two programs agree to 0.01 bits on the shipped sets without block-sum rows. With
-  them, the second program adds every block-sum row instead of only those the rank needs, and gets 145.3 /
-  142.4 / 143.7 / 142.8 / 143.7 bits. The lower figures above are the ones used.
+- **The historical costs.** Two programs agreed to 0.01 bits on the shipped sets without
+  block-sum rows under uniform 121-term pricing. With block sums, the second program added
+  every available row instead of only those the rank needs and obtained 145.3 / 142.4 /
+  143.7 / 142.8 / 143.7 bits. That check did not independently verify the revised
+  mixed-row costs, which also count the guessed-equation span at weight 11.
 
 **What was not.** This analysis comes from this project and has not been peer-reviewed.
 
@@ -411,8 +443,12 @@ outside cryptanalyst has reproduced them.
 - **Degree 4 with guessing.** The 1 and 2 MiB tables use degree 4 with guessing and block-sum rows. Over
   F₂ guessing and block-sum rows were checked together only at degree 3. At degree 4, guessing was checked
   only over F_p, and block-sum rows on one shape.
-- **Row weights.** The costs count each row at the 121-term bound. At average weights, 110.25 terms for
-  `m · e_a · e_b` and 11 for a guessed row, the five sets cost 144.0 / 141.3 / 142.4 / 140.5 / 140.8 bits.
+- **Row weights.** The costs use 11 for each independent guessed-equation row and 121 for
+  each quadratic row. Substituting average weights of 10.5 and 110.25, respectively,
+  and re-optimizing the guess gives 143.98 / 141.26 / 142.62 / 142.54 / 142.72 bits
+  over F₂ on the shipped sets. At `ferret_b11` the re-optimized guess uses `u = 11`;
+  holding its shipped `(u, f) = (10, 3,691)` fixed gives 142.65 instead of 142.62.
+  Both weight conventions leave the last two sets above the 141-bit selection margin.
 - **Constants and units.** A Wiedemann constant of 2.5 instead of 3 takes off 0.26 bits. The costs count
   single-bit XORs over F₂; counting 64-bit word XORs instead takes off 6 bits.
 - **What did not help.** Eliminating the guessed variables shrinks `N` but fills in the rows, and with
@@ -438,23 +474,37 @@ it by under 1%. On simulated instances the kept samples have rank `|L| − 1` or
 (the all-ones vector is always in the kernel, because every column has even weight), so a
 solve leaves at most a few candidates for `x_L`.
 
-One attempt succeeds when all `|L|` samples are noise-free, with probability
-`(1 − t/N)^|L|`. Attempts with other peelings share most of their samples, so they do not
-raise that probability much on one instance, and the cost counts one solve, `3·10·|L|²` by
-Wiedemann over rows of at most 10 terms, divided by it. The cost is the same in both fields.
+Let `ℓ = |L|`, and let `m_b` of the `ℓ` selected samples come from noise block
+`b`. With exactly one error position per block, their probability of all being
+clean over F₂ is `P(S) = ∏_b (1 − m_b/β)`, not the Bernoulli approximation
+`(1 − t/N)^ℓ`. In particular `P(S) ≤ (1 − ℓ/N)^t`, with equality only for
+balanced block counts. For a sample-label-symmetric selection of `ℓ` rows from
+the random matrix, the average probability used by the tool is exactly
+
+```
+P_avg = C(N−t, ℓ) / C(N, ℓ).
+```
+
+The `F2kVOLE` and `FpVOLE` error values can also be zero with probability
+`1/|F|`; that changes these figures negligibly for their large fields. The
+reported cost is `log₂(3·10·ℓ² / P_avg)`: a one-shot solve's time divided by
+its success probability, or a time-to-advantage ratio. It is not a demonstrated
+constant-success running time on one fixed LPN instance. Alternative peelings
+reuse many samples; their joint success probability has not been evaluated.
+The figures below use the reproducible greedy-peeling ratio.
 
 | set | `\|L\|/k` | noise-free term | restricted ISD |
 |---|---:|---:|---:|
-| `ferret_b9` | 0.613 | 113.3 | 148.8 |
-| `ferret_b10` | 0.600 | 110.8 | 148.3 |
-| `ferret_b11` | 0.577 | 106.7 | 146.0 |
-| `ferret_b12` | 0.570 | 105.3 | 146.6 |
-| `ferret_b13` | 0.564 | 104.2 | 147.5 |
+| `ferret_b9` | 0.613 | 115.2 | 150.7 |
+| `ferret_b10` | 0.600 | 112.4 | 149.8 |
+| `ferret_b11` | 0.577 | 107.7 | 147.0 |
+| `ferret_b12` | 0.572 | 106.6 | 147.9 |
+| `ferret_b13` | 0.567 | 105.7 | 148.9 |
 
-Restricted ISD sets no `t`: it stays 3.2–7.0 bits above each set's lowest cost (§2), which
-is sparse WXL over F₂. On `ferret_b9` it is the cheaper of the two over the large field.
-It is this project's analysis and is not peer-reviewed, and a better subset search than
-greedy peeling would lower it.
+Restricted ISD does not determine any shipped `t`; Sparse WXL is lower over F₂
+and over the large field on all five sets with the revised row weights. This
+subset-search analysis is not peer-reviewed, and better peeling could lower its
+cost.
 
 ### Papers not used for selection
 
@@ -464,7 +514,8 @@ These were read and do not set any parameter here.
   (eprint 2026/2563; code at <https://github.com/ho-chang/RSD_ReEstimate>). A two-stage
   guess–reduce–solve refinement of the hybrid attack with balanced per-block guessing. Its released
   cost search, in the binary model with `ξ(N) = 0.5·N`, gives 156.4 / 156.3 / 147.4 / 147.0 / 147.4
-  bits on `ferret_b9` … `ferret_b13`. All five are above the floor, so it does not change any `t`.
+  bits on `ferret_b9` … `ferret_b13`, using the earlier `t = 4,200 / 4,500` for the last two.
+  All five are above the floor in that run; the last two have not been rerun at their new `t`.
 - **Carrier, Hatey, Luzzi, Tillich**, *Multilevel Amortized Gaussian Elimination in Information-Set
   Decoding: Applications to HQC and PCG* (eprint 2026/1498), and **Kim, Lee**, *Reduce and Prange:
   Revisiting Prange's ISD for Solving LPN/RSD over Large Fields* (eprint 2024/276). Both speed up
@@ -485,6 +536,13 @@ These were read and do not set any parameter here.
   random `A`. Two counted attacks use the 10-local structure: sparse WXL, for cheaper
   matrix–vector products, and restricted ISD, to pick samples on a coordinate subset by
   greedy peeling. No tool here models any other use of locality.
+- **Short dual words.** This 10-local binary matrix may have short vectors in
+  `ker(A)`. In the idealized random-tap model, their expected count at weight
+  `w` is
+  `C(N,w) · 2^(−k) · Σ_{j=0}^k C(k,j) · (1 − 2j/k)^(10w)`. This is a first
+  moment: it does not establish that a typical matrix has such words or that
+  they can be found cheaply. The estimator does not cost a structure-aware
+  finder and statistical-decoding attack from those words.
 - **Memory.** Every figure is time only. The binding attack needs Krylov vectors of
   `N` bits: 2⁵¹–2⁶³ bits (2⁵⁴ at the default) across the sets.
 - **Heuristics.** The algebraic attacks assume the rank behaviour the series predicts.
@@ -531,8 +589,8 @@ its own, and the Δ-holder opens only if they match.
 git clone https://github.com/1234wangtr/Code_estimators && cd Code_estimators
 git checkout 969ef60
 # apply the hybrid_quick.py fix below, then:
-python3 console.py N=17203200 k=524288 t=4200 regular      # ferret_b12, F_2 (all routines)
-python3 console.py N=36864000 k=1048576 t=4500 regular     # ferret_b13
+python3 console.py N=16793600 k=524288 t=4100 regular      # ferret_b12, F_2 (all routines)
+python3 console.py N=36044800 k=1048576 t=4400 regular     # ferret_b13
 ```
 
 Two things to know about the tool at these sizes:
@@ -549,7 +607,7 @@ Two things to know about the tool at these sizes:
   from hybrid.hybrid_quick import hybrid_bigq_quick
   from esser.regular_ISD import permutation_based_concrete_cost_bigq
   from agb2.agb2 import OurAGB2forq
-  N, k, t, q = 17203200, 524288, 4200, (1 << 61) - 1
+  N, k, t, q = 16793600, 524288, 4100, (1 << 61) - 1
   for f in (lambda: Gauss(N, k, t), lambda: SD_ISD_q(N, k, t, q), lambda: SDforq(N, k, t),
             lambda: SD2forq(N, k, t, q), lambda: hybrid_bigq_quick(N, k, t),
             lambda: permutation_based_concrete_cost_bigq(N, k, t), lambda: OurAGB2forq(N, k, t)):
@@ -585,8 +643,8 @@ restricted ISD columns of §3, about four minutes on one laptop core:
 
 ```bash
 python3 tools/lpn_security.py                         # the shipped sets
-python3 tools/lpn_security.py 17203200 524288 4200    # one instance: N k t
-python3 tools/lpn_security.py 17203200 524288 4200 --d 0   # dense code: XFL and WXL only
+python3 tools/lpn_security.py 16793600 524288 4100    # one instance: N k t
+python3 tools/lpn_security.py 16793600 524288 4100 --d 0   # dense code: XFL and WXL only
 ```
 
 `N` must be a multiple of `t`; the block size is `N / t`. `--d` sets the column weight of
