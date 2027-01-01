@@ -81,10 +81,8 @@ namespace emp {
  * every first message, computing each reply as its message arrives, and sends
  * the replies only after the last one. Only one direction of the channel
  * carries data at a time, so the two parties cannot deadlock, whatever the
- * transport's buffering, and a chunk costs one round trip.
- *
- * This is a 2-round protocol with no third-flow extraction check, so it is a
- * plain `OT`: an OT extension drives it through base_ot->send/recv.
+ * transport's buffering, and a chunk costs one round trip. The two messages
+ * are the whole protocol, with no third-flow extraction check.
  */
 template <int Level>
 class BMMFrodo_T : public OT {

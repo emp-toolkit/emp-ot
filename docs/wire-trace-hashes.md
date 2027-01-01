@@ -111,7 +111,7 @@ blast radius:
 | All `Ferret(...)` + `F2kVOLE` + `FpVOLE` change | You probably touched something inside Ferret or its inner gadget — the sVOLE protocols use Ferret internally for base COTs. |
 | `*VOLE` rows change but `Ferret` doesn't | You touched the sVOLE-specific layer (multi-point gadget / chi-fold / bootstrap). |
 | All RCOT-mali rows change but semi don't | A malicious-mode check changed (the plane check of IKNP and SoftSpoken, the chi-fold of Ferret). |
-| Base-OT rows change | You touched a base OT (or an EC group helper they share). |
+| Base-OT rows change | You touched a base OT (or the ML-KEM or FrodoPKE code it runs on). |
 | `IKNP chosen` rows change but `IKNP` doesn't | You touched the chosen-message wrapper (`COT::send` / `recv`, shared by every extension) or the MITCCRH hash it uses. |
 | `SoftSpoken<2>` changes but `SoftSpoken<8>` doesn't | `k`-specific code path. |
 

@@ -44,7 +44,7 @@ static void test_assembled(int party, int L, bool malicious, int64_t total) {
 
     // Parent on channel 0 = lane 0. Its first begin() bootstraps (base OT + PPRF
     // check); it draws range 0; after end() it is bootstrapped + out-of-session,
-    // so it is cloneable and its one-time base-OT extraction check has fired.
+    // so it is cloneable.
     SoftSpoken<k> parent(party, ch[0].get(), malicious);
     parent.begin();
     parent.next_n(out + lo(0), hi(0) - lo(0));
