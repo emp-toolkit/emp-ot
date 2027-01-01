@@ -270,10 +270,9 @@ inline constexpr int ferret_bootstrap_nest_factor = 2;
 // rows of this 10-local matrix, and elimination on the samples inside a
 // peeled coordinate subset — exceed the 128-bit target in both the binary
 // instance (Ferret / SilentFerret) and the large-field instances (FpVOLE,
-// and F2kVOLE with its per-entry GF(2^128) coefficients). A mixed-row
-// The mixed-row Sparse WXL estimate keeps b12 and b13 above the nominal
-// 141-bit selection margin; see docs/lpn-security.md before changing these
-// sets.
+// and F2kVOLE with its per-entry GF(2^128) coefficients).
+// t is the largest multiple of 100 at which every counted attack, under
+// the mixed-row Sparse WXL model, stays at or above 141 bits in both fields.
 // The family keeps logk − tree_depth = 7. Correction traffic is tree_depth·128 /
 // 2^tree_depth bits per LPN output, slightly more per user COT because
 // the refill trees are not user-visible; t mainly sets the round size. The
