@@ -61,9 +61,9 @@ namespace emp {
  *   BMM_T<768>    3  (10,4)    1216 B = 1152 + 2×32   2176 B = 2 × (960 + 128)
  *   BMM_T<1024>   4  (11,5)    1600 B = 1536 + 2×32   3136 B = 2 × (1408 + 160)
  *
- * This is a 2-round protocol with no third-flow extraction check (the
- * tightness comes from the correlation breaker, not from a challenge), so
- * it is a plain `OT`: an OT extension drives it through base_ot->send/recv.
+ * The two messages are the whole protocol: there is no third-flow extraction
+ * check, as the tightness comes from the correlation breaker, not from a
+ * challenge.
  */
 template <int Level>
 class BMM_T : public OT {
