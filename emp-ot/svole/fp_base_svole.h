@@ -4,7 +4,6 @@
 #include "emp-ot/base_ot/base_ot_select.h"
 #include "emp-ot/svole/fp_utility.h"
 #include "emp-tool/emp-tool.h"
-#include <algorithm>
 #include <memory>
 #include <vector>
 
@@ -21,20 +20,13 @@
 // case). The two roles conflict, so Cope runs its own base OTs instead
 // of a second Ferret with swapped roles: DefaultBaseOT (base_ot_select.h),
 // one per bit of Δ (MERSENNE_PRIME_EXP = 61), in one call that completes
-// before Cope uses an output. A base OT with a smallest batch, its
-// kMinLength, runs that many and Cope drops the rest. AESOPOT runs OTs 2p and 2p+1 as one 1-out-of-4 OT (aesop_ot.h), so
-// a malicious Cope receiver can make a pair's two keys depend on both of
-// its bits of Δ: a selective failure can then test a predicate of two bits
-// of Δ at once, on top of the one-bit tests described at sender_check.
+// before Cope uses an output. AESOPOT runs OTs 2p and 2p+1 as one
+// 1-out-of-4 OT (aesop_ot.h), so a malicious Cope receiver can make a
+// pair's two keys depend on both of its bits of Δ: a selective failure can
+// then test a predicate of two bits of Δ at once, on top of the one-bit
+// tests described at sender_check.
 
 namespace emp {
-
-// Fewest OTs one call of base OT T may run: T::kMinLength where T has one.
-template <typename T>
-constexpr int64_t base_ot_min_length() {
-  if constexpr (requires { T::kMinLength; }) return T::kMinLength;
-  else return 1;
-}
 
 // =================================================================
 // Cope — COPE folding chosen-input OT into F_p sVOLE pairs.
@@ -62,19 +54,11 @@ public:
     delta_bool.reset(new bool[m]);
     delta64_to_bool(delta_bool.get(), delta_in);
 
-    // Choice bits: Δ's m bits, then fresh random bits up to the base OT's
-    // smallest batch.
-    const int64_t n = std::max<int64_t>(m, base_ot_min_length<DefaultBaseOT>());
-    std::unique_ptr<bool[]> choice(new bool[n]);
-    std::copy(delta_bool.get(), delta_bool.get() + m, choice.get());
-    if (n > m) {
-      PRG prg;
-      prg.random_bool(choice.get() + m, n - m);
-    }
-    std::vector<block> K(n);
+    // One OT per bit of Δ, with that bit as its choice.
+    std::vector<block> K(m);
     DefaultBaseOT ot(io);
     ot.set_sid(sid);
-    ot.recv(K.data(), choice.get(), n);
+    ot.recv(K.data(), delta_bool.get(), m);
 
     G0.resize(m);
     for (int64_t i = 0; i < m; ++i)
@@ -83,20 +67,19 @@ public:
 
   // recver
   void initialize() {
-    // K0 = K[0, n), K1 = K[n, 2n); only the first m OTs feed Cope.
-    const int64_t n = std::max<int64_t>(m, base_ot_min_length<DefaultBaseOT>());
-    std::vector<block> K(2 * n);
+    // K0 = K[0, m), K1 = K[m, 2m).
+    std::vector<block> K(2 * m);
     PRG prg;
-    prg.random_block(K.data(), 2 * n);
+    prg.random_block(K.data(), 2 * m);
     DefaultBaseOT ot(io);
     ot.set_sid(sid);
-    ot.send(K.data(), K.data() + n, n);
+    ot.send(K.data(), K.data() + m, m);
 
     G0.resize(m);
     G1.resize(m);
     for (int64_t i = 0; i < m; ++i) {
       G0[i].reseed(K.data() + i);
-      G1[i].reseed(K.data() + n + i);
+      G1[i].reseed(K.data() + m + i);
     }
   }
 
