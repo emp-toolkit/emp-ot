@@ -45,14 +45,14 @@ int main(int argc, char **argv) {
 		IKNP built_second(party, io.get());
 		check_cot(&built_second, io.get(), party, length);
 		check_cot(&built_first, io.get(), party, length);
-		CO co(io.get());
-		check_ot(&co, io.get(), party, 128);
+		BMM bmm(io.get());
+		check_ot(&bmm, io.get(), party, 128);
 		Ferret ferret(party, io.get(), /*malicious=*/true, nullptr, tuning::ferret_b9);
 		check_rcot(&ferret, io.get(), party, length);
 		SoftSpoken<8> softspoken(party, io.get());
 		check_cot(&softspoken, io.get(), party, length);
-		PVW pvw(io.get());
-		check_ot(&pvw, io.get(), party, 128);
+		AESOPOT aesop(io.get());
+		check_ot(&aesop, io.get(), party, 128);
 		F2kVOLE<AuthValueF2k> vole(party, io.get(), /*malicious=*/true, tuning::ferret_b9);
 		std::vector<AuthValueF2k> vole_out(vole.chunk_aligned_buf_sz());
 		vole.run(vole_out.data(), (int64_t)vole_out.size());
@@ -64,11 +64,11 @@ int main(int argc, char **argv) {
 		const block ids[] = {
 		    agreed(io.get(), party, built_second.session_id(), "test_session_id: IKNP ids differ"),
 		    agreed(io.get(), party, built_first.session_id(), "test_session_id: IKNP ids differ"),
-		    agreed(io.get(), party, co.session_id(), "test_session_id: CO ids differ"),
+		    agreed(io.get(), party, bmm.session_id(), "test_session_id: BMM ids differ"),
 		    agreed(io.get(), party, ferret.session_id(), "test_session_id: Ferret ids differ"),
 		    agreed(io.get(), party, softspoken.session_id(),
 		           "test_session_id: SoftSpoken<8> ids differ"),
-		    agreed(io.get(), party, pvw.session_id(), "test_session_id: PVW ids differ"),
+		    agreed(io.get(), party, aesop.session_id(), "test_session_id: AESOPOT ids differ"),
 		    agreed(io.get(), party, vole.session_id(), "test_session_id: F2kVOLE ids differ"),
 		};
 		for (size_t i = 0; i < sizeof(ids) / sizeof(ids[0]); ++i)

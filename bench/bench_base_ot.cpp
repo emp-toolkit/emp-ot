@@ -1,5 +1,5 @@
-// Base-OT throughput bench. Sweeps the base-OT protocols CO / PVW / CSW /
-// BMM / BMMFrodo / AESOPOT and, for each, reports one line: "<name>: <time> us
+// Base-OT throughput bench. Sweeps the base-OT protocols BMM / BMMFrodo /
+// AESOPOT and, for each, reports one line: "<name>: <time> us
 // from sender=<B>  from receiver=<B>". Both numbers are sent data — bytes that
 // travelled over the wire — labelled by which role emitted them. Both parties
 // print the same numbers (each resolves "its sent / its recv" against its
@@ -36,23 +36,8 @@ int main(int argc, char **argv) {
 	     << " — " << length << " base OTs:\n";
 
 	{
-		CO co(io.get());
-		run_one("CO", &co, io.get(), party, length);
-	}
-	{
-		PVW pvw(io.get());
-		run_one("PVW", &pvw, io.get(), party, length);
-	}
-	{
-		// CSW / BMM / BMMFrodo run under a sid set with set_sid(); CO and PVW
-		// above take the channel's next session id at first use. Both parties
-		// hold the same sid either way.
-		block sid = makeBlock(0xCAFEBABE12345678ULL, 0xDEADBEEFFACEFEEDULL);
-		CSW csw(io.get());
-		csw.set_sid(sid);
-		run_one("CSW", &csw, io.get(), party, length);
-	}
-	{
+		// Every base OT here runs under a sid set with set_sid(), the same
+		// one on both parties.
 		block sid = makeBlock(0xCAFEBABE12345678ULL, 0x0BADC0DE0DEFACE0ULL);
 		BMM bmm(io.get());
 		bmm.set_sid(sid);

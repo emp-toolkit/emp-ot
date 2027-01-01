@@ -21,7 +21,7 @@
 // case). The two roles conflict, so Cope runs its own base OTs instead
 // of a second Ferret with swapped roles: DefaultBaseOT (base_ot_select.h),
 // one per bit of Δ (MERSENNE_PRIME_EXP = 61), in one call that completes
-// before Cope uses an output. A base OT with a smallest batch, as CSW's
+// before Cope uses an output. A base OT with a smallest batch, its
 // kMinLength, runs that many and Cope drops the rest. AESOPOT runs OTs 2p and 2p+1 as one 1-out-of-4 OT (aesop_ot.h), so
 // a malicious Cope receiver can make a pair's two keys depend on both of
 // its bits of Δ: a selective failure can then test a predicate of two bits

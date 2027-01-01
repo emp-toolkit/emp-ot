@@ -8,8 +8,8 @@ this file first, then load only the subdocs relevant to your task.
 emp-ot is the OT layer of the EMP toolkit, on top of emp-tool. It
 ships three families of protocols:
 
-- **Base OTs** (chosen-input): `CO`, `CSW`, `PVW`, `BMM`, `BMMFrodo`,
-  `AESOPOT`. `AESOPOT` is the default base OT of every extension and
+- **Base OTs** (chosen-input): `BMM`, `BMMFrodo`, `AESOPOT`, all
+  post-quantum. `AESOPOT` is the default base OT of every extension and
   sVOLE: `DefaultBaseOT` in
   [`emp-ot/base_ot/base_ot_select.h`](emp-ot/base_ot/base_ot_select.h),
   the one switch for all of them.
