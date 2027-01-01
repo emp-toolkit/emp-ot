@@ -435,10 +435,10 @@ int main() {
     ok &= expect_rejected("OT on a channel without a session root",
                           "no session id", [] {
         FixedInputIO io(nullptr, 0);
-        CO co(&io);
+        BMM bmm(&io);
         block data0[1] = {zero_block};
         block data1[1] = {zero_block};
-        co.send(data0, data1, 1);
+        bmm.send(data0, data1, 1);
     });
     ok &= expect_rejected("sVOLE on a channel without a session root",
                           "no session id", [] {
@@ -501,14 +501,6 @@ int main() {
     ok &= expect_rejected("clone before bootstrap", "parent not bootstrapped", [] {
         SoftSpoken<8> parent(BOB, nullptr, false, std::make_unique<DummyOT>(false));
         auto lane = parent.clone_lane(nullptr);
-    });
-    ok &= expect_rejected("CSW send security bound", "length must be", [] {
-        CSW csw(nullptr);
-        csw.send(nullptr, nullptr, 79);
-    });
-    ok &= expect_rejected("CSW recv security bound", "length must be", [] {
-        CSW csw(nullptr);
-        csw.recv(nullptr, nullptr, 79);
     });
     ok &= expect_rejected("BMM negative length", "invalid length or null buffer", [] {
         BMM bmm(nullptr);

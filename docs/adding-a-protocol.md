@@ -415,8 +415,8 @@ begin/next/end pattern with five protected helpers.
 ## 3. New base OT (chosen-input)
 
 A base OT subclasses `OT` (or `RandomCOT`, if you want native RCOT
-output). The existing ones (`CO`, `CSW`, `PVW`, and the `BMM`,
-`BMMFrodo` and `AESOPOT` families) all subclass `OT` and provide:
+output). The existing ones (the `BMM`, `BMMFrodo` and `AESOPOT`
+families) all subclass `OT` and provide:
 
 ```cpp
 class MyBaseOT : public OT {

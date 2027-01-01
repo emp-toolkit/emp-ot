@@ -235,6 +235,14 @@ metadata is numeric (see the README's version guidance).
 
 ### Removed
 
+- `CO`, `CSW` and `PVW`, the base OTs over elliptic curves, with their
+  `BaseOtKind`s. The base OTs are `BMM`, `BMMFrodo` and `AESOPOT`, all
+  post-quantum and malicious-secure, and `DefaultBaseOT` stays `AESOPOT`.
+  Code that named one of the three passes another base OT, or none to run
+  `DefaultBaseOT`; its transcript changes with the base OT, so both parties
+  must upgrade together. The other `BaseOtKind`s keep their names and take
+  new values. `test/trace_hash.baseline` loses the three rows; the other
+  rows are unchanged.
 - `OTExtension::set_choice_seed`, with `OTExtension::choice_prg`, and
   `Ferret::set_lpn_matrix_seed`; see Security. `Ferret::set_choice_seed`, under
   Added, is a different construction.
@@ -251,8 +259,7 @@ metadata is numeric (see the README's version guidance).
   instead of `CSW`, and with them `F2kVOLE` and
   `FpVOLE`, which run on `Ferret`. The bootstrap is one round trip, of 51,200
   and 172,032 bytes for `SoftSpoken`'s 128 base OTs, and
-  it completes before the extension's first message. Pass `std::make_unique<CSW>(io)` as the base OT for the old
-  bootstrap. An extension built on its default base OT needs a non-null
+  it completes before the extension's first message. An extension built on its default base OT needs a non-null
   channel, as `AESOPOT`'s constructor refuses a null one. `FpVOLE`'s base
   sVOLE (Cope) runs `DefaultBaseOT` too, 61 OTs on `AESOPOT`, where
   it ran 80 `CSW` OTs and dropped 19. Every transcript

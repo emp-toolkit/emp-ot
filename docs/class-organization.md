@@ -28,9 +28,6 @@ emp-ot/
 ├── tuning.h               PrimalLPNParameter + tuned constants
 │
 ├── base_ot/               OT (chosen-input) implementations
-│   ├── co.h                     CO         (Chou-Orlandi)
-│   ├── csw.h                    CSW        (CSW "blazing-fast")
-│   ├── pvw.h                    PVW        (Peikert-Vaikuntanathan-Waters)
 │   ├── bmm.h                    BMM_T<512|768|1024> (Badrinarayanan-Masny-Mukherjee; PQ, custom over ML-KEM internals)
 │   ├── mlkem/                   BMM's body + its ML-KEM calls into third_party/mlkem-native, one file per level
 │   ├── bmm_frodo.h              BMMFrodo_T<640|976|1344> (the same OT over FrodoPKE; PQ, unstructured LWE)

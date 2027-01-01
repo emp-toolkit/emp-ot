@@ -250,9 +250,6 @@ int main(int argc, char** argv) {
     const bool base_sf = (party == ALICE);
 
     // Base OTs.
-    measure(party, anchor.get(), "CO",       base_sf, [&](NetIO* io){ run_base_ot<CO>      (io, party, base_len); });
-    measure(party, anchor.get(), "CSW",      base_sf, [&](NetIO* io){ run_base_ot<CSW>     (io, party, base_len); });
-    measure(party, anchor.get(), "PVW",      base_sf, [&](NetIO* io){ run_base_ot<PVW>     (io, party, base_len); });
     measure(party, anchor.get(), "BMM",      base_sf, [&](NetIO* io){ run_base_ot<BMM>     (io, party, base_len); });
     measure(party, anchor.get(), "BMM768",   base_sf, [&](NetIO* io){ run_base_ot<BMM768>  (io, party, base_len); });
     measure(party, anchor.get(), "BMM1024",  base_sf, [&](NetIO* io){ run_base_ot<BMM1024> (io, party, base_len); });

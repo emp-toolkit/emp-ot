@@ -9,9 +9,9 @@ The test is [`test/trace_hash.cpp`](../test/trace_hash.cpp). It runs
 each covered protocol and prints one line per protocol, with one
 SHA-256 digest per direction. The covered protocols are:
 
-- the base OTs: `CO`, `CSW`, `PVW`, `BMM`, `BMMFrodo` and `AESOPOT`, the
-  last three at each of their parameter levels. The `AESOPOT` rows use
-  a choice pattern that gives each 1-out-of-4 OT the choice p mod 4;
+- the base OTs: `BMM`, `BMMFrodo` and `AESOPOT`, each at every one of
+  its parameter levels. The `AESOPOT` rows use a choice pattern that
+  gives each 1-out-of-4 OT the choice p mod 4;
 - the OT extensions' `rcot`: `IKNP`, `SoftSpoken<2>`, `SoftSpoken<8>`,
   `SoftSpoken<10>` (chunks of two widths), a `SoftSpoken<8>` window stream,
   `Ferret` and `SilentFerret`, the last two also with seeded choices;
@@ -87,7 +87,7 @@ The hashes are reproducible only in a deterministic-mode build:
 Each line of the output is one protocol invocation:
 
 ```
-CO                     send=f93284d0ca2c4727 recv=c2ca81aa28808a2a
+BMM                    send=449bbc3660995d19 recv=98cf14739616ef9a
                             ↑ first 16 hex chars of SHA-256 over each direction
 ```
 

@@ -16,10 +16,9 @@
 //   diff before.bob.recv   after.bob.recv     # must be empty
 //
 // Used to verify that an optimization / refactor doesn't change the
-// observable wire bytes. Deterministic mode flips both PRG default-
-// construction and ECGroup::rand_scalar (the only OpenSSL-randomness
-// site) to deterministic streams, so two runs of the same code in
-// the same deterministic-mode build produce byte-identical wires.
+// observable wire bytes. Deterministic mode makes every default-
+// constructed PRG a deterministic stream, so two runs of the same code
+// in the same deterministic-mode build produce byte-identical wires.
 #include "emp-ot/emp-ot.h"
 #include "emp-tool/emp-tool.h"
 #include "test/test.h"

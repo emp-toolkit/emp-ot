@@ -25,9 +25,9 @@ static void test_one(NetIO* io, int party, int64_t length, bool malicious,
 }
 
 static void test_injected_base_ot(NetIO* io, int party, int64_t length) {
-    Ferret ot(party, io, /*malicious=*/true, std::make_unique<CSW>(io));
+    Ferret ot(party, io, /*malicious=*/true, std::make_unique<BMM>(io));
 
-    cout << "Ferret injected CSW b12 mali RCOT\t";
+    cout << "Ferret injected BMM b12 mali RCOT\t";
     check_rcot<Ferret>(&ot, io, party, length);
     cout << endl;
 }

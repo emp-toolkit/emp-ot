@@ -8,10 +8,9 @@
 emp-ot implements oblivious transfer (OT), a building block of secure
 computation, on top of [emp-tool](https://github.com/emp-toolkit/emp-tool):
 
-- **Base OTs**, from public-key cryptography: `CO`, `CSW` and `PVW` over
-  elliptic curves, and the post-quantum `BMM` (over ML-KEM or FrodoPKE) and
-  `AESOPOT` (over ML-KEM). `AESOPOT` is the default: every extension and
-  sVOLE runs it, and an extension can be given another.
+- **Base OTs**, from post-quantum public-key encryption: `BMM` (over ML-KEM
+  or FrodoPKE) and `AESOPOT` (over ML-KEM). `AESOPOT` is the default: every
+  extension and sVOLE runs it, and an extension can be given another.
 - **OT extensions**, which turn a few base OTs into as many OTs as needed:
   `IKNP` and `SoftSpoken`, and `Ferret` and `SilentFerret`, whose
   communication grows much more slowly than the number of OTs.
@@ -125,9 +124,6 @@ party sends.
 
 | Protocol | Time | Sender's bytes | Receiver's bytes | Security |
 |---|---:|---:|---:|---|
-| `CO` | 41 ms | 4,197 | 12,928 | semi-honest |
-| `CSW` | 40 ms | 6,261 | 12,960 | malicious (CDH, random oracle) |
-| `PVW` | 157 ms | 55,808 | 25,856 | malicious (DDH) |
 | `BMM` | 2.0 ms | 196,608 | 106,496 | malicious, post-quantum (ML-KEM-512) |
 | `BMM768` | 3.2 ms | 278,528 | 155,648 | malicious, post-quantum (ML-KEM-768) |
 | `BMM1024` | 4.6 ms | 401,408 | 204,800 | malicious, post-quantum (ML-KEM-1024) |
@@ -139,11 +135,6 @@ party sends.
 | `AESOPOT1024` | 5.7 ms | 319,488 | 100,352 | malicious\*, post-quantum (ML-KEM-1024) |
 
 \* `AESOPOT` runs its OTs in pairs; see Security.
-
-The `CO`, `CSW` and `PVW` times are with OpenSSL 4.1.1 built with
-`enable-ec_nistp_64_gcc_128`, which has dedicated P-384 code. Ubuntu 22.04's
-OpenSSL 3.0.2 runs P-384 on generic code and takes 117 ms, 116 ms and 591 ms.
-The other rows are with OpenSSL 3.0.2.
 
 ### OT extensions (random COTs)
 
@@ -251,13 +242,11 @@ block m0[length], m1[length];   // sender's two messages
 block mc[length];               // receiver's chosen message
 bool  c [length];               // receiver's choice bits
 
-PVW ot(io.get());
+AESOPOT ot(io.get());
 if (party == ALICE) ot.send(m0, m1, length);
 else                ot.recv(mc, c, length);    // mc[i] = m_{c[i]}
 ```
 
-- `CO` is semi-honest; `CSW` and `PVW` are malicious-secure. All three run
-  over elliptic curves.
 - `BMM` is malicious-secure and post-quantum, at ML-KEM's three parameter
   sets (FIPS 203): `BMM` (= `BMM_T<512>`, NIST category 1), `BMM768`
   (category 3) and `BMM1024` (category 5).
@@ -328,13 +317,13 @@ when built and abort otherwise.
 
 ```cpp
 IKNP            ote1(party, io.get(), /*malicious=*/true,
-                     std::make_unique<CSW>(io.get()));
+                     std::make_unique<BMM>(io.get()));
 SoftSpoken<4>   ote2(party, io.get(), /*malicious=*/true,
-                     std::make_unique<CSW>(io.get()));      // k=4
+                     std::make_unique<BMM>(io.get()));      // k=4
 SoftSpoken<8>   ote3(party, io.get(), /*malicious=*/true,
                      std::make_unique<AESOPOT768>(io.get())); // ML-KEM-768
 Ferret          ote4(party, io.get(), /*malicious=*/true,
-                     std::make_unique<CSW>(io.get()),
+                     std::make_unique<BMM>(io.get()),
                      tuning::ferret_b12);
 ```
 
@@ -597,9 +586,6 @@ with `EMP_HASH_BACKEND=blake3` gives a different, consistent set.
   takes entry p mod 4, covering all four of its branches.
 
 ```
-CO                     send=f93284d0ca2c4727 recv=c2ca81aa28808a2a
-CSW                    send=3a9faf14a98d9925 recv=961af240bbd3bd73
-PVW                    send=11d9fc8aa5684dd4 recv=42c08811aae41e60
 BMM                    send=449bbc3660995d19 recv=98cf14739616ef9a
 BMM768                 send=f4db57820aa2d2b9 recv=e78454a9f4093821
 BMM1024                send=c9c54a8df0bac3d3 recv=a805fdf242443556
@@ -692,9 +678,9 @@ FpVOLE(b9) mali        send=cf0c013892149c85 recv=56adfa2164669f18
     check then aborts.
   - The receiver's work and branches do not depend on its choices; the
     addresses where it stores accepted samples still follow their count.
-- **No systematic constant-time guarantee.** The elliptic-curve base OTs call
-  OpenSSL, and the symmetric kernels are written for throughput;
-  secret-dependent timing has not been audited across the tree.
+- **No systematic constant-time guarantee.** The symmetric kernels are
+  written for throughput; secret-dependent timing has not been audited across
+  the tree.
 - Report vulnerabilities to wangxiao1254@gmail.com.
 
 ### LPN security
