@@ -333,20 +333,25 @@ directly (Granite Rapids + fast link: T16 at k=2 measured +12%).
 
 ## Measured performance analysis
 
-The setup:
+Earlier bandwidth and tuning measurements used:
 
 - two m8a.8xlarge in a cluster placement group;
 - Release builds using one tuner result frozen across both hosts. The frozen
   result selected cGGM tile 64 and LPN batch 64.
 
 The README's tables are measured on two m8a.large with the same tuner result.
-The aggregate-bandwidth figures below are m8a.8xlarge's.
+Its OT-extension and sVOLE tables use the current `ferret_b12`/`ferret_b13`
+parameters. The sVOLE table uses `t = 4100` and 16,216,064 outputs per round;
+its measured per-round medians are 453 ms for `F2kVOLE` and 198 ms for
+`FpVOLE`. The aggregate-bandwidth figures below are m8a.8xlarge's from the
+earlier measurements.
 
 **What binds each configuration.**
 
-- **The link binds `IKNP` and `SoftSpoken<2>`.** They use 89–98% of the
-  measured 9.54 Gbps single-flow rate; semi-honest `SoftSpoken<4>` also
-  reaches 92%.
+- **The link binds `IKNP` and `SoftSpoken<2>`.** They use about 99–100% of
+  the 9.49 Gbps single-flow rate measured in an earlier run; semi-honest
+  `SoftSpoken<4>` reaches about 98%. The link rate was not remeasured for the
+  current OT-extension table.
   - That rate is the AWS per-connection ceiling: ~10 Gbps inside a cluster
     placement group, ~5 Gbps outside. ENA Express/SRD would lift it to
     ~25 Gbps but is unsupported on m8a.
@@ -356,33 +361,32 @@ The aggregate-bandwidth figures below are m8a.8xlarge's.
     runs ~2× faster there on the same silicon.
 - **Malicious mode adds transcript hashing.** It hashes every wire byte into
   the Fiat–Shamir transcript on both sides, in-line.
-  - For `IKNP` this hides entirely under the wire wait (semi ≈ malicious
-    throughput).
-  - For `SoftSpoken<2>` it does not: the malicious row sits at 89% of the
-    link (vs semi's 96%) with essentially the same wire volume. The gap is
-    transcript hashing on the critical path.
-  - SHA-256 runs 15–17.6 Gbps on these cores. On links faster than that
-    (multi-lane aggregate, ENA Express) the transcript hash — not the wire —
-    becomes the malicious-mode ceiling for the comm-heavy protocols.
+  - For `IKNP` and `SoftSpoken<2>`, the current semi-honest and malicious
+    medians differ by less than 1%, so the added hash cost is hidden by the
+    wire wait at this link rate.
+  - SHA-256 ran at 15–17.6 Gbps on these cores in earlier measurements. On
+    faster links (multi-lane aggregate, ENA Express), the transcript hash
+    may become the malicious-mode ceiling for the comm-heavy protocols.
     emp-tool's `EMP_HASH_BACKEND=blake3` build option swaps that hash, and
     every other `emp::Hash` use, for BLAKE3.
 - **The CPU binds the rest** at these link rates: malicious `SoftSpoken<4>`,
-  both `SoftSpoken<8>` modes, `Ferret`, and `SilentFerret`.
+  `SoftSpoken<k>` for k ≥ 8, `Ferret`, and `SilentFerret`.
 
-The published values use nine-run medians. `IKNP` and semi-honest
-`SoftSpoken<2>` varied by under 1% across the runs and the other rows by
-1–5%, so no blanket reproducibility figure is claimed.
+The OT-extension table uses eight clean samples for `IKNP` and `SoftSpoken`
+through k = 16 semi-honest, excluding the first run before NIC interrupt
+pinning. It uses nine samples for `SoftSpoken<16>` malicious and all
+`Ferret`/`SilentFerret` rows. Each entry is the median of the slower party's
+rate per run. The sample ranges vary by protocol, so no blanket
+reproducibility figure is claimed.
 
 **Wire-format facts behind the bits/RCOT column.**
 
-- At the measured 33,251,328-output length (two rounds of the previous
-  `ferret_b12` set with `t = 4200`), Ferret uses 0.476 bits/RCOT including
+- At the measured 32,432,128-output length (two rounds of the current
+  `ferret_b12` set with `t = 4100`), Ferret uses 0.530 bits/RCOT including
   the one-time bootstrap (0.388 in steady state).
-- Over two rounds of the previous `ferret_b13` set with `t = 4500`
-  (71,499,776 outputs), it uses 0.267 (0.209 in steady state).
-- The current sets produce 32,432,128 and 69,877,760 outputs over two rounds.
-  The bootstrap-inclusive figures above have not been remeasured at these
-  lengths; the new `ferret_b13` steady-state cost rounds to 0.210 bits/RCOT.
+- Over two rounds of the current `ferret_b13` set with `t = 4400`
+  (69,877,760 outputs), it uses 0.292 bits/RCOT including the bootstrap
+  (0.210 in steady state).
 - SilentFerret sends the same correction stream. The semi-honest totals are
   identical. In malicious mode a two-round prepaid batch folds the two
   per-round checks into one, saving 48 bytes total (about 0.000012

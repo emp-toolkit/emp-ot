@@ -106,7 +106,8 @@ process.
 Two AWS `m8a.large` instances (AMD EPYC 9R45, Zen 5; 2 vCPU), one party
 each:
 - **Network:** a cluster placement group in us-east-1; 9.49 Gbps single-flow
-  and 0.11–0.12 ms minimum RTT, measured before and after the runs.
+  and 0.11–0.12 ms minimum RTT in earlier measurements. These network
+  figures were not remeasured for the current OT-extension or sVOLE runs.
 - **Software:** Ubuntu 22.04 (Linux 6.8, transparent huge pages in the
   default `madvise` mode), GCC 11.4, OpenSSL 3.0.2, `-march=native`; a Release
   build with one tuning result on both hosts.
@@ -114,8 +115,8 @@ each:
   interrupts on the other core, and bench output buffers are pre-faulted.
   Times are the slower party's.
 
-The numbers are single-core: an `m8a.xlarge` pair measured within 3% of them,
-most rows within 1%.
+The numbers are single-core. In earlier measurements, an `m8a.xlarge` pair
+was within 3% of the corresponding `m8a.large` results, most rows within 1%.
 
 ### Base OTs
 
@@ -146,41 +147,42 @@ The other rows are with OpenSSL 3.0.2.
 
 ### OT extensions (random COTs)
 
-Random COTs (`rcot`) with one thread per party. The measurements below used
-the previous `ferret_b12` and `ferret_b13` values: 33,251,328 and 71,499,776
-COTs over two whole rounds, respectively (`SoftSpoken<k>` for k ≥ 8 rounded
-down to 33,243,136 whole-chunk outputs). The current sets yield 32,432,128
-and 69,877,760 COTs over two rounds; these benchmarks have not been rerun
-at those lengths. `SilentFerret`'s parallel setup is off. `MOT/s` is the
-median of 9 runs; `bits/RCOT` counts the bytes in both directions, the
-one-time bootstrap included.
+Random COTs (`rcot`) with one thread per party. The `ferret_b12` and
+`ferret_b13` measurements use 32,432,128 and 69,877,760 COTs over two whole
+rounds, respectively. `IKNP` and `SoftSpoken<k>` for k ≤ 4 use the b12 length;
+`SoftSpoken<k>` for k ≥ 8 rounds down to 32,423,936 whole-chunk outputs.
+`SilentFerret`'s parallel setup is off. `MOT/s` is the median of the slower
+party's rate: 8 clean samples for `IKNP` and `SoftSpoken<k>` through k = 16
+semi-honest (the first run preceded NIC interrupt pinning), and 9 for
+`SoftSpoken<16>` malicious and all `Ferret`/`SilentFerret` rows. `bits/RCOT`
+counts bytes in both directions, including the one-time bootstrap.
 
 | Protocol                      | Mode      | bits/RCOT | MOT/s |
 |-------------------------------|-----------|----------:|------:|
-| `IKNP`                        | semi      |       127 |    75 |
-| `IKNP`                        | malicious |       127 |    75 |
-| `SoftSpoken<2>`               | semi      |        63 |   150 |
-| `SoftSpoken<2>`               | malicious |        63 |   150 |
-| `SoftSpoken<4>`               | semi      |        31 |   301 |
-| `SoftSpoken<4>`               | malicious |        31 |   197 |
-| `SoftSpoken<8>`               | semi      |        15 |    69 |
-| `SoftSpoken<8>`               | malicious |        15 |    63 |
-| `SoftSpoken<10>`              | semi      |        12 |    27 |
-| `SoftSpoken<10>`              | malicious |        12 |    26 |
-| `SoftSpoken<12>`              | semi      |        10 |   8.9 |
-| `SoftSpoken<12>`              | malicious |        10 |   8.8 |
-| `SoftSpoken<14>`              | semi      |         9 |   3.8 |
-| `SoftSpoken<14>`              | malicious |         9 |   3.8 |
-| `SoftSpoken<16>`              | semi      |         7 |  0.63 |
-| `SoftSpoken<16>`              | malicious |         7 |  0.63 |
-| `Ferret`                      | semi      |      0.53 |   139 |
-| `Ferret`                      | malicious |      0.53 |   121 |
-| `SilentFerret`                | semi      |      0.53 |   128 |
-| `SilentFerret`                | malicious |      0.53 |   112 |
-| `Ferret` (`ferret_b13`)       | semi      |      0.29 |   142 |
-| `Ferret` (`ferret_b13`)       | malicious |      0.29 |   126 |
-| `SilentFerret` (`ferret_b13`) | semi      |      0.29 |   129 |
-| `SilentFerret` (`ferret_b13`) | malicious |      0.29 |   114 |
+| `IKNP`                        | semi      |   127.055 |  74.72 |
+| `IKNP`                        | malicious |   127.063 |  74.76 |
+| `SoftSpoken<2>`               | semi      |    63.055 | 150.17 |
+| `SoftSpoken<2>`               | malicious |    63.056 | 149.00 |
+| `SoftSpoken<4>`               | semi      |    31.055 | 301.00 |
+| `SoftSpoken<4>`               | malicious |    31.055 | 182.65 |
+| `SoftSpoken<8>`               | semi      |    15.055 |  75.35 |
+| `SoftSpoken<8>`               | malicious |    15.055 |  68.35 |
+| `SoftSpoken<10>`              | semi      |    12.055 |  26.93 |
+| `SoftSpoken<10>`              | malicious |    12.055 |  26.08 |
+| `SoftSpoken<12>`              | semi      |    10.055 |   8.49 |
+| `SoftSpoken<12>`              | malicious |    10.055 |   8.42 |
+| `SoftSpoken<14>`              | semi      |     9.055 |   3.69 |
+| `SoftSpoken<14>`              | malicious |     9.055 |   3.67 |
+| `SoftSpoken<16>`              | semi      |     7.055 |   0.64 |
+| `SoftSpoken<16>`              | malicious |     7.055 |   0.64 |
+| `Ferret`                      | semi      |     0.530 | 137.28 |
+| `Ferret`                      | malicious |     0.530 | 119.09 |
+| `SilentFerret`                | semi      |     0.530 | 126.64 |
+| `SilentFerret`                | malicious |     0.530 | 111.23 |
+| `Ferret` (`ferret_b13`)       | semi      |     0.292 | 140.56 |
+| `Ferret` (`ferret_b13`)       | malicious |     0.292 | 122.15 |
+| `SilentFerret` (`ferret_b13`) | semi      |     0.292 | 125.06 |
+| `SilentFerret` (`ferret_b13`) | malicious |     0.292 | 111.26 |
 
 - The `IKNP` rows, both `SoftSpoken<2>` rows and semi-honest `SoftSpoken<4>`
   ran at 98–100% of the link rate; the others were limited by the CPU, from
@@ -198,16 +200,16 @@ one-time bootstrap included.
 
 ### sVOLE running time
 
-Malicious mode, the previous `ferret_b12` set (`t = 4200`), one core per party.
-A round was `chunk_aligned_buf_sz()` = 16,625,664 outputs; the current default
-has 16,216,064. These times have not been remeasured for the current default.
-Setup is the first `begin()`, which runs the bootstrap; the per-round time is
-the median of rounds 2–8 of a one-shot run. Both are medians of 3 runs.
+Malicious mode, the current `ferret_b12` set (`t = 4100`), one core per party.
+A round has `chunk_aligned_buf_sz()` = 16,216,064 outputs. Setup is the first
+`begin()`, which runs the bootstrap; the per-round time is the median of rounds
+2–8 of a one-shot run. Both are medians of 3 paired runs, using the slower
+party in each.
 
 | Protocol  |  Setup | Per round | M outputs/s |
 |-----------|-------:|----------:|------------:|
-| `FpVOLE`  |  82 ms |    200 ms |          83 |
-| `F2kVOLE` | 135 ms |    443 ms |          37 |
+| `FpVOLE`  |  81 ms |    198 ms |        81.9 |
+| `F2kVOLE` | 130 ms |    453 ms |        35.8 |
 
 ## Usage
 
