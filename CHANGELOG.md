@@ -7,6 +7,17 @@ metadata is numeric (see the README's version guidance).
 
 ### Security
 
+- The Ferret LPN analysis counts guessed linear rows at their sparse weight in
+  Sparse WXL and uses the averaged regular-noise clean-sample probability for
+  Restricted ISD. On the largest-multiple-of-100 selection grid under the
+  revised bounded-row model, `ferret_b12` changes from `t = 4200` to `4100`
+  and `ferret_b13` from `4500` to `4400`. Their Sparse WXL costs are
+  142.67 / 142.85 bits; average-row-weight sensitivity gives 142.54 / 142.72
+  bits (see `docs/lpn-security.md`). The new round geometry changes Ferret,
+  SilentFerret and sVOLE transcripts using those sets:
+  both parties must upgrade together. All eight default- and b9-parameter
+  sVOLE rows of `test/trace_hash.baseline` are regenerated; an outer b9 sVOLE
+  still uses the default b12 set for its owned inner Ferret.
 - `IKNP` and `SoftSpoken` (malicious mode) run the subspace-VOLE consistency
   check of SoftSpokenOT (Roy '22, Fig. 9), which compares each of the 128 bit
   positions of the COTs on its own; `IKNP` is its k = 1 case. Both share it as

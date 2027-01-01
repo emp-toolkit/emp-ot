@@ -375,11 +375,14 @@ The published values use nine-run medians. `IKNP` and semi-honest
 
 **Wire-format facts behind the bits/RCOT column.**
 
-- At the common 33,251,328-output length (two `ferret_b12` rounds), Ferret
-  uses 0.476 bits/RCOT including the one-time bootstrap (0.388 in steady
-  state).
-- Over two `ferret_b13` rounds (71,499,776 outputs) it uses 0.267 (0.209 in
-  steady state).
+- At the measured 33,251,328-output length (two rounds of the previous
+  `ferret_b12` set with `t = 4200`), Ferret uses 0.476 bits/RCOT including
+  the one-time bootstrap (0.388 in steady state).
+- Over two rounds of the previous `ferret_b13` set with `t = 4500`
+  (71,499,776 outputs), it uses 0.267 (0.209 in steady state).
+- The current sets produce 32,432,128 and 69,877,760 outputs over two rounds.
+  The bootstrap-inclusive figures above have not been remeasured at these
+  lengths; the new `ferret_b13` steady-state cost rounds to 0.210 bits/RCOT.
 - SilentFerret sends the same correction stream. The semi-honest totals are
   identical. In malicious mode a two-round prepaid batch folds the two
   per-round checks into one, saving 48 bytes total (about 0.000012
